@@ -395,7 +395,9 @@ def make_handler(swarm_root: Path | None = None):
                             self._send_json(HTTPStatus.OK, {"ok": False, "error": "Jendela Gemini tidak ditemukan"})
                             return
                         uia_driver._bring_to_front(win)
-                    self._send_json(HTTPStatus.OK, {"ok": True, "action": "focused"})
+                        # User explicitly wants to see Gemini: disable auto-hide until they click "Sembunyikan"
+                        uia_driver.set_auto_ghost(False)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "action": "focused", "auto_ghost": False})
                 except Exception as exc:
                     self._send_json(HTTPStatus.OK, {"ok": False, "error": str(exc)})
                 return

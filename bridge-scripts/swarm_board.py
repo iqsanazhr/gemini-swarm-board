@@ -776,7 +776,7 @@ def spawn_worker_chat(
     workspace: str = "inherit",
     repo_path: str = "",
     dry_run: bool = False,
-    capture_title_timeout: float = 10.0,
+    capture_title_timeout: float = 18.0,
     root: Path | None = None,
 ) -> dict[str, Any]:
     """Post brief to board and spawn a new Gemini Desktop Task/Chat session via UIA.
@@ -969,7 +969,7 @@ def build_coordinator_brief(swarm_id: str, user_goal: str, seq: int) -> str:
         f"goal_seq: #{seq}\n\n"
         f"Permintaan pengguna:\n{user_goal.strip()}\n\n"
         f"Protokol wajib (gunakan MCP Antigravity Omni Bridge / agy-omni):\n"
-        f"1. Panggil agy_read_skill(skill_name=\"bridge-mcp-agy\") dan ikuti SOP /swarm.\n"
+        f"1. Panggil agy_read_global_rules() dan agy_read_skill(skill_name=\"bridge-mcp-agy\") terlebih dahulu agar patuh pada GEMINI.md, aturan global, dan SOP /swarm.\n"
         f"   Jika tugas melibatkan desain UI/web, panggil juga agy_read_skill(skill_name=\"emil-design-eng\").\n"
         f"2. JANGAN kerjakan seluruh kode sendirian — pecah pekerjaan independen (1 file = 1 pemilik) + minimal 1 verifier.\n"
         f"3. Spawn worker di mode Tugas via:\n"
@@ -989,7 +989,7 @@ def dispatch_coordinator_prompt(
     channel: str = "main",
     mode: str = "task",
     dry_run: bool = False,
-    capture_title_timeout: float = 10.0,
+    capture_title_timeout: float = 18.0,
     root: Path | None = None,
 ) -> dict[str, Any]:
     """Send a user task from the Dashboard straight to the room's Coordinator in Gemini Desktop.
@@ -1012,14 +1012,14 @@ def dispatch_coordinator_prompt(
     coord_mem = st["members"].get(coord_name, {})
     existing_title = (coord_mem.get("chat_title") or "").strip()
 
-    # Subsequent message -> reuse existing Coordinator chat
+    # Subsequent message -> ALWAYS stay in the existing Coordinator chat (never silently spawn a new one)
     if existing_title:
         return followup_worker(
             swarm_id=swarm_id,
             name=coord_name,
             message=clean_msg,
             dry_run=dry_run,
-            auto_respawn=True,
+            auto_respawn=False,
             root=root,
         )
 
