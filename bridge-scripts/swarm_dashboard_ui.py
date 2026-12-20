@@ -2979,10 +2979,16 @@ html[data-theme="dark"] .mac-alert {
         const isNew = animateNew && !state.knownSeqs.has(m.seq);
         const mem = members[m.sender] || {};
         const rawTextOrig = m.text || "";
+        const isDoneOrBlocker = /^(?:@[a-z0-9_-]+\s+)*\[(?:done|blocker)\]/i.test(rawTextOrig);
+        const isSelfCoordFollowup =
+          m.sender === coordName &&
+          !isDoneOrBlocker &&
+          new RegExp(`^@${coordName}\\b`, "i").test(rawTextOrig);
         const isUserMsg =
           m.origin === "user" ||
           m.sender === "user" ||
-          (m.sender === coordName && /^\[task\]\s*/i.test(rawTextOrig));
+          (m.sender === coordName && !isDoneOrBlocker && /^\[task\]\s*/i.test(rawTextOrig)) ||
+          isSelfCoordFollowup;
 
         const row = document.createElement("article");
         row.className = "msg-row is-chat " + (isUserMsg ? "is-user" : "is-ai") + (isNew ? " is-new" : "");
@@ -3045,7 +3051,7 @@ html[data-theme="dark"] .mac-alert {
         }
 
         const rawText = isUserMsg
-          ? rawTextOrig.replace(/^\[task\]\s*/i, "")
+          ? rawTextOrig.replace(/^\[task\]\s*/i, "").replace(new RegExp(`^@${coordName}\\s+`, "i"), "")
           : rawTextOrig.replace(/^(?:@[a-z0-9_-]+\s+)*\[(?:done|blocker)\]\s*/i, "");
         const isLong = rawText.length > COLLAPSE_LIMIT;
         const isExpanded = state.expandedSeqs.has(m.seq);
