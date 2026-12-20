@@ -1978,8 +1978,8 @@ html[data-theme="dark"] .mode-pill-btn.active {
 
 .toast {
   position: fixed;
-  top: 18px;
-  right: 18px;
+  bottom: 20px;
+  right: 20px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1995,7 +1995,7 @@ html[data-theme="dark"] .mode-pill-btn.active {
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
-  transform: translateY(-10px) scale(0.95);
+  transform: translateY(10px) scale(0.95);
   opacity: 0;
   pointer-events: none;
   z-index: 120;
