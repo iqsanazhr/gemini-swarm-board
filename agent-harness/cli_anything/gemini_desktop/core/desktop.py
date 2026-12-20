@@ -52,6 +52,7 @@ def _stop_running_gemini() -> None:
         capture_output=True,
         text=True,
         timeout=10,
+        creationflags=0x08000000,
     )
     time.sleep(2.0)
 
@@ -265,6 +266,7 @@ try {{
             capture_output=True,
             text=True,
             timeout=10,
+            creationflags=0x08000000,
         )
         ok = "TOAST_OK" in (proc.stdout or "")
         return {"ok": ok, "detail": (proc.stdout or proc.stderr).strip()}

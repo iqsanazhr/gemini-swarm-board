@@ -74,6 +74,7 @@ def list_running_gemini_processes() -> list[dict[str, Any]]:
             capture_output=True,
             text=True,
             timeout=10,
+            creationflags=0x08000000,
         )
     except Exception:
         return []
