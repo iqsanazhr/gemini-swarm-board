@@ -1077,6 +1077,7 @@ def followup_worker(
     message: str,
     dry_run: bool = False,
     auto_respawn: bool = False,
+    sender: str = "user",
     root: Path | None = None,
 ) -> dict[str, Any]:
     """Send a revision/follow-up directly into an existing worker's Gemini Desktop chat."""
@@ -1093,9 +1094,10 @@ def followup_worker(
     chat_title = (member.get("chat_title") or "").strip()
     role = member.get("role") or "worker"
     worker_mode = (member.get("mode") or member.get("engine") or "task").strip().lower()
+    clean_sender = (sender or "user").strip() or "user"
     posted = post_message(
         swarm_id,
-        sender="coordinator",
+        sender=clean_sender,
         text=f"@{nm} {message.strip()}",
         channel="main",
         notify=False,
