@@ -319,7 +319,19 @@ def make_handler(swarm_root: Path | None = None):
                     self._send_json(HTTPStatus.OK, {"ok": False, "accounts": [], "error": data.get("error", f"HTTP {status}")})
                     return
                 accounts = data.get("accounts") if isinstance(data, dict) else data
-                self._send_json(HTTPStatus.OK, {"ok": True, "accounts": accounts if isinstance(accounts, list) else []})
+                acc_list = accounts if isinstance(accounts, list) else []
+                # Merge realtime_quota from /api/usage (5h & weekly quotas synced by gemini-omni)
+                u_ok, _, u_data = _omni_admin_request("GET", "/api/usage?range=24h")
+                if u_ok and isinstance(u_data, dict):
+                    qmap = {
+                        str(a.get("account_id")): a.get("realtime_quota")
+                        for a in (u_data.get("accounts") or [])
+                        if isinstance(a, dict) and a.get("account_id")
+                    }
+                    for acc in acc_list:
+                        if isinstance(acc, dict) and acc.get("id") in qmap:
+                            acc["realtime_quota"] = qmap[acc["id"]]
+                self._send_json(HTTPStatus.OK, {"ok": True, "accounts": acc_list})
                 return
 
             if path == "/api/gateway/status":

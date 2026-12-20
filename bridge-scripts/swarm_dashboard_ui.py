@@ -3100,13 +3100,27 @@ html[data-theme="dark"] .mode-pill-btn.active {
 
       const bars = document.createElement("div");
       bars.className = "omni-bars";
+      const rq = acc.realtime_quota || null;
+      const rqHtml = rq && ((rq.five_hourly_pct !== null && rq.five_hourly_pct !== undefined) || (rq.weekly_pct !== null && rq.weekly_pct !== undefined))
+        ? `
+          <div class="omni-bar-box">
+            <div class="omni-bar-label"><span>Kuota 5 Jam (Google)</span><span>${rq.five_hourly_pct ?? 0}%${rq.five_hourly_remaining ? ` · ${rq.five_hourly_remaining}` : ""}</span></div>
+            <div class="omni-bar-track"><div class="omni-bar-fill ${_barClass(rq.five_hourly_pct || 0)}" style="width:${Math.min(100, rq.five_hourly_pct || 0)}%"></div></div>
+          </div>
+          <div class="omni-bar-box">
+            <div class="omni-bar-label"><span>Kuota Mingguan (Google)</span><span>${rq.weekly_pct ?? 0}%${rq.weekly_remaining ? ` · ${rq.weekly_remaining}` : ""}</span></div>
+            <div class="omni-bar-track"><div class="omni-bar-fill ${_barClass(rq.weekly_pct || 0)}" style="width:${Math.min(100, rq.weekly_pct || 0)}%"></div></div>
+          </div>
+        `
+        : "";
       bars.innerHTML = `
+        ${rqHtml}
         <div class="omni-bar-box">
-          <div class="omni-bar-label"><span>Usage 1 Jam</span><span>${r1h} / ${hLim > 0 ? hLim : "∞"}</span></div>
+          <div class="omni-bar-label"><span>Usage Lokal 1 Jam</span><span>${r1h} / ${hLim > 0 ? hLim : "∞"}</span></div>
           <div class="omni-bar-track"><div class="omni-bar-fill ${_barClass(hPct)}" style="width:${hLim > 0 ? hPct : 0}%"></div></div>
         </div>
         <div class="omni-bar-box">
-          <div class="omni-bar-label"><span>Usage 24 Jam</span><span>${r24h} / ${dLim > 0 ? dLim : "∞"}</span></div>
+          <div class="omni-bar-label"><span>Usage Lokal 24 Jam</span><span>${r24h} / ${dLim > 0 ? dLim : "∞"}</span></div>
           <div class="omni-bar-track"><div class="omni-bar-fill ${_barClass(dPct)}" style="width:${dLim > 0 ? dLim : 0}%"></div></div>
         </div>
       `;
