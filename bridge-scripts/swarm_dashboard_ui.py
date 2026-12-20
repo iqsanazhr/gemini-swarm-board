@@ -2098,7 +2098,7 @@ html[data-theme="dark"] .mac-alert {
   height: 32px;
   border-radius: 9px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-soft);
+  background: var(--bg-subtle);
   color: var(--text-primary);
   font-size: 12.5px;
   font-weight: 600;
@@ -2137,11 +2137,49 @@ html[data-theme="dark"] .mac-alert {
   max-width: min(76%, 560px);
   padding: 10px 13px;
   border-radius: 16px;
-  background: var(--bg-soft);
+  background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
 }
 .msg-row.is-ai .msg-bubble {
   border-bottom-left-radius: 6px;
+}
+/* Live AI typing / working indicator bubble */
+.msg-row.is-typing .msg-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  min-height: 38px;
+}
+.typing-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--text-tertiary, #8E8E93);
+  opacity: 0.45;
+  animation: aiTypingBounce 1.15s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: 140ms; }
+.typing-dots span:nth-child(3) { animation-delay: 280ms; }
+@keyframes aiTypingBounce {
+  0%, 60%, 100% { transform: translateY(0) scale(0.95); opacity: 0.4; }
+  30% { transform: translateY(-4px) scale(1.08); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing-dots span {
+    animation: none !important;
+    opacity: 0.7;
+  }
 }
 .msg-row.is-user .msg-bubble {
   background: #0071E3;
@@ -3006,7 +3044,9 @@ html[data-theme="dark"] .mac-alert {
           }
         }
 
-        const rawText = isUserMsg ? rawTextOrig.replace(/^\[task\]\s*/i, "") : rawTextOrig;
+        const rawText = isUserMsg
+          ? rawTextOrig.replace(/^\[task\]\s*/i, "")
+          : rawTextOrig.replace(/^(?:@[a-z0-9_-]+\s+)*\[(?:done|blocker)\]\s*/i, "");
         const isLong = rawText.length > COLLAPSE_LIMIT;
         const isExpanded = state.expandedSeqs.has(m.seq);
         const displayText = isLong && !isExpanded ? truncateMessage(rawText, COLLAPSE_LIMIT) : rawText;
@@ -3038,6 +3078,40 @@ html[data-theme="dark"] .mac-alert {
 
         row.append(img, content);
         feed.appendChild(row);
+      }
+    }
+
+    // Live AI typing / working indicator bubbles for active agents
+    const activeMembers = Object.values(snap.members || {}).filter(
+      (mem) => mem && mem.status === "working"
+    );
+    if (activeMembers.length && (state.filterKey === "all" || !state.filterKey)) {
+      for (const am of activeMembers) {
+        const trow = document.createElement("article");
+        trow.className = "msg-row is-chat is-ai is-typing is-new";
+        trow.setAttribute("role", "status");
+        trow.setAttribute("aria-live", "polite");
+
+        const av = document.createElement("img");
+        av.className = "avatar-img";
+        av.src = avatarFor(am.name, am.role, am.status);
+        av.alt = am.name || "agent";
+
+        const bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+        const dots = document.createElement("span");
+        dots.className = "typing-dots";
+        dots.setAttribute("aria-hidden", "true");
+        dots.innerHTML = "<span></span><span></span><span></span>";
+        const lbl = document.createElement("span");
+        lbl.className = "typing-label";
+        const taskHint = (am.current_task || "").trim();
+        lbl.textContent = taskHint
+          ? `${am.name} · ${taskHint}`
+          : `${am.name} sedang berpikir…`;
+        bubble.append(dots, lbl);
+        trow.append(av, bubble);
+        feed.appendChild(trow);
       }
     }
 
