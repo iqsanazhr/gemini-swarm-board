@@ -1977,26 +1977,206 @@ html[data-theme="dark"] .mode-pill-btn.active {
 }
 
 .toast {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%) translateY(8px) scale(0.96);
-    background: var(--text-primary);
-    color: var(--bg-window);
-    padding: 8px 14px;
-    border-radius: var(--radius-inner);
-    font-size: 12px;
-    font-weight: 500;
-    opacity: 0;
-    pointer-events: none;
-    z-index: 90;
-    box-shadow: var(--shadow-popover);
-    transition: opacity 150ms var(--ease-out), transform 180ms var(--ease-out);
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #1D1D1F;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+  transform: translateY(-10px) scale(0.95);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 120;
+  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+html[data-theme="dark"] .toast {
+  color: #F5F5F7;
+  background: rgba(40, 40, 45, 0.86);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.toast.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.toast-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #0071E3;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.18);
+}
+
+/* macOS Alert Sheet (replaces native confirm/alert) */
+.mac-alert-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.mac-alert-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.mac-alert {
+  width: 288px;
+  padding: 20px 18px 16px;
+  border-radius: 18px;
+  text-align: center;
+  background: rgba(252, 252, 254, 0.9);
+  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24), 0 4px 12px rgba(0, 0, 0, 0.08);
+  transform: scale(0.95) translateY(6px);
+  opacity: 0;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+html[data-theme="dark"] .mac-alert {
+  background: rgba(38, 38, 43, 0.9);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.mac-alert-backdrop.open .mac-alert {
+  transform: scale(1) translateY(0);
+  opacity: 1;
+}
+.mac-alert-icon {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 59, 48, 0.12);
+  color: #FF3B30;
+}
+.mac-alert-icon.info {
+  background: rgba(0, 113, 227, 0.12);
+  color: #0071E3;
+}
+.mac-alert-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+.mac-alert-msg {
+  margin: 0 0 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.mac-alert-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.mac-alert-btn {
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-soft);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 110ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease, opacity 140ms ease;
+}
+.mac-alert-btn:active { transform: scale(0.97); }
+.mac-alert-btn.danger {
+  background: #FF3B30;
+  border-color: transparent;
+  color: #FFFFFF;
+}
+.mac-alert-btn.primary {
+  background: #0071E3;
+  border-color: transparent;
+  color: #FFFFFF;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mac-alert-btn:hover { opacity: 0.9; }
+}
+
+/* Chat bubble alignment (User right, AI left) */
+.msg-row.is-chat {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 6px 20px;
+}
+.msg-row.is-chat::after {
+  display: none !important;
+}
+.msg-row.is-user {
+  flex-direction: row-reverse;
+}
+.msg-row.is-chat .msg-bubble {
+  max-width: min(76%, 560px);
+  padding: 10px 13px;
+  border-radius: 16px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-subtle);
+}
+.msg-row.is-ai .msg-bubble {
+  border-bottom-left-radius: 6px;
+}
+.msg-row.is-user .msg-bubble {
+  background: #0071E3;
+  border-color: transparent;
+  color: #FFFFFF;
+  border-bottom-right-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.22);
+}
+.msg-row.is-user .msg-head {
+  flex-direction: row-reverse;
+  margin-bottom: 3px;
+}
+.msg-row.is-user .sender-name,
+.msg-row.is-user .msg-ts,
+.msg-row.is-user .seq-pill {
+  color: rgba(255, 255, 255, 0.78);
+  background: transparent;
+  border-color: transparent;
+}
+.msg-row.is-user .msg-body {
+  color: #FFFFFF;
+}
+.avatar-img, .avatar-sm {
+  overflow: hidden;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  display: block;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast, .mac-alert-backdrop, .mac-alert, .mac-alert-btn {
+    transition-duration: 0.01ms !important;
   }
-  .toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
+}
 
   @media (max-width: 960px) {
     .app-frame { padding: 0; }
@@ -2413,7 +2593,21 @@ html[data-theme="dark"] .mode-pill-btn.active {
   </div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-dot" aria-hidden="true"></span><span id="toastText"></span></div>
+
+<div class="mac-alert-backdrop" id="macConfirmOverlay" role="alertdialog" aria-modal="true" aria-labelledby="macAlertTitle" aria-describedby="macAlertMsg">
+  <div class="mac-alert">
+    <div class="mac-alert-icon" id="macAlertIcon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+    </div>
+    <h3 class="mac-alert-title" id="macAlertTitle">Konfirmasi</h3>
+    <p class="mac-alert-msg" id="macAlertMsg"></p>
+    <div class="mac-alert-actions">
+      <button type="button" class="mac-alert-btn" id="macAlertCancel">Batal</button>
+      <button type="button" class="mac-alert-btn danger" id="macAlertOk">Hapus</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -2441,12 +2635,13 @@ html[data-theme="dark"] .mode-pill-btn.active {
   const $ = (id) => document.getElementById(id);
 
   function avatarFor(name, role, status) {
-    if (status === "blocked") return "/assets/avatars/blocked.png";
+    if (name === "user" || role === "user") return "/assets/avatars/user.svg";
+    if (status === "blocked") return "/assets/avatars/blocked.svg";
     const key = `${name || ""} ${role || ""}`.toLowerCase();
-    if (/(coord|lead|manager|orchestr)/.test(key)) return "/assets/avatars/coordinator.png";
-    if (/(verif|qa|review|test|ping|audit)/.test(key)) return "/assets/avatars/verifier.png";
-    if (/(research|scout|explor|doc|search)/.test(key)) return "/assets/avatars/researcher.png";
-    return "/assets/avatars/writer.png";
+    if (/(coord|lead|manager|orchestr)/.test(key)) return "/assets/avatars/coordinator.svg";
+    if (/(verif|qa|review|test|ping|audit)/.test(key)) return "/assets/avatars/verifier.svg";
+    if (/(research|scout|explor|doc|search)/.test(key)) return "/assets/avatars/researcher.svg";
+    return "/assets/avatars/writer.svg";
   }
 
   function mentionClass(name) {
@@ -2485,10 +2680,50 @@ html[data-theme="dark"] .mode-pill-btn.active {
 
   function showToast(msg) {
     const el = $("toast");
-    el.textContent = msg;
+    const txt = $("toastText");
+    if (txt) txt.textContent = msg;
+    else el.textContent = msg;
     el.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function macConfirm({ title = "Konfirmasi", message = "", confirmText = "Hapus", cancelText = "Batal", destructive = true } = {}) {
+    return new Promise((resolve) => {
+      const ov = $("macConfirmOverlay");
+      const okBtn = $("macAlertOk");
+      const cancelBtn = $("macAlertCancel");
+      const icon = $("macAlertIcon");
+      if (!ov || !okBtn || !cancelBtn) return resolve(false);
+      $("macAlertTitle").textContent = title;
+      $("macAlertMsg").textContent = message;
+      okBtn.textContent = confirmText;
+      cancelBtn.textContent = cancelText;
+      okBtn.className = "mac-alert-btn " + (destructive ? "danger" : "primary");
+      if (icon) icon.classList.toggle("info", !destructive);
+
+      const finish = (val) => {
+        ov.classList.remove("open");
+        okBtn.removeEventListener("click", onOk);
+        cancelBtn.removeEventListener("click", onCancel);
+        ov.removeEventListener("click", onBg);
+        document.removeEventListener("keydown", onKey);
+        resolve(val);
+      };
+      const onOk = () => finish(true);
+      const onCancel = () => finish(false);
+      const onBg = (e) => { if (e.target === ov) finish(false); };
+      const onKey = (e) => {
+        if (e.key === "Escape") finish(false);
+        else if (e.key === "Enter") finish(true);
+      };
+      okBtn.addEventListener("click", onOk);
+      cancelBtn.addEventListener("click", onCancel);
+      ov.addEventListener("click", onBg);
+      document.addEventListener("keydown", onKey);
+      ov.classList.add("open");
+      cancelBtn.focus();
+    });
   }
 
   function applyTheme(theme) {
@@ -2576,7 +2811,13 @@ html[data-theme="dark"] .mode-pill-btn.active {
       delBtn.textContent = "×";
       delBtn.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        if (!confirm(`Hapus permanen room "${r.title || r.swarm_id}"?`)) return;
+        const ok = await macConfirm({
+          title: `Hapus room "${r.title || r.swarm_id}"?`,
+          message: "Seluruh riwayat pesan dan sesi worker pada room ini akan dihapus permanen.",
+          confirmText: "Hapus",
+          destructive: true,
+        });
+        if (!ok) return;
         await fetch(`/api/swarms/${encodeURIComponent(r.swarm_id)}/delete`, { method: "POST" });
         if (state.activeId === r.swarm_id) {
           state.activeId = null;
@@ -2699,23 +2940,32 @@ html[data-theme="dark"] .mode-pill-btn.active {
       for (const m of msgs) {
         const isNew = animateNew && !state.knownSeqs.has(m.seq);
         const mem = members[m.sender] || {};
+        const rawTextOrig = m.text || "";
+        const isUserMsg =
+          m.origin === "user" ||
+          m.sender === "user" ||
+          (m.sender === coordName && /^\[task\]\s*/i.test(rawTextOrig));
+
         const row = document.createElement("article");
-        row.className = "msg-row" + (isNew ? " is-new" : "");
+        row.className = "msg-row is-chat " + (isUserMsg ? "is-user" : "is-ai") + (isNew ? " is-new" : "");
         row.dataset.seq = String(m.seq);
 
         const img = document.createElement("img");
         img.className = "avatar-img";
-        img.src = avatarFor(m.sender, mem.role, /^(?:@[a-z0-9_-]+\s+)*\[blocker\]/i.test(m.text || "") ? "blocked" : "");
-        img.alt = m.sender;
+        img.src = isUserMsg
+          ? "/assets/avatars/user.svg"
+          : avatarFor(m.sender, mem.role, /^(?:@[a-z0-9_-]+\s+)*\[blocker\]/i.test(rawTextOrig) ? "blocked" : "");
+        img.alt = isUserMsg ? "Anda" : m.sender;
 
         const content = document.createElement("div");
+        content.className = "msg-bubble";
         const head = document.createElement("div");
         head.className = "msg-head";
         const sLine = document.createElement("div");
         sLine.className = "msg-sender-line";
         const sName = document.createElement("span");
         sName.className = "sender-name";
-        sName.textContent = m.sender;
+        sName.textContent = isUserMsg ? "Anda" : m.sender;
         const seq = document.createElement("span");
         seq.className = "seq-pill";
         seq.textContent = `#${m.seq}`;
@@ -2727,34 +2977,36 @@ html[data-theme="dark"] .mode-pill-btn.active {
 
         const chips = document.createElement("div");
         chips.className = "chip-row";
-        if (/^(?:@[a-z0-9_-]+\s+)*\[done\]/i.test(m.text || "")) {
-          const c = document.createElement("span");
-          c.className = "chip chip-done";
-          c.textContent = "[done]";
-          chips.appendChild(c);
-        } else if (/^(?:@[a-z0-9_-]+\s+)*\[blocker\]/i.test(m.text || "")) {
-          const c = document.createElement("span");
-          c.className = "chip chip-blocker";
-          c.textContent = "[blocker]";
-          chips.appendChild(c);
-        }
-        for (const mn of (m.mentions || [])) {
-          const c = document.createElement("span");
-          c.className = `chip ${mentionClass(mn)}`;
-          c.textContent = `@${mn}`;
-          chips.appendChild(c);
-        }
-        const refMatch = (m.text || "").match(/Ref\s+#(\d+)/i);
-        if (refMatch) {
-          const rb = document.createElement("button");
-          rb.type = "button";
-          rb.className = "chip chip-ref";
-          rb.textContent = `Ref #${refMatch[1]}`;
-          rb.addEventListener("click", () => jumpToSeq(Number(refMatch[1])));
-          chips.appendChild(rb);
+        if (!isUserMsg) {
+          if (/^(?:@[a-z0-9_-]+\s+)*\[done\]/i.test(rawTextOrig)) {
+            const c = document.createElement("span");
+            c.className = "chip chip-done";
+            c.textContent = "[done]";
+            chips.appendChild(c);
+          } else if (/^(?:@[a-z0-9_-]+\s+)*\[blocker\]/i.test(rawTextOrig)) {
+            const c = document.createElement("span");
+            c.className = "chip chip-blocker";
+            c.textContent = "[blocker]";
+            chips.appendChild(c);
+          }
+          for (const mn of (m.mentions || [])) {
+            const c = document.createElement("span");
+            c.className = `chip ${mentionClass(mn)}`;
+            c.textContent = `@${mn}`;
+            chips.appendChild(c);
+          }
+          const refMatch = rawTextOrig.match(/Ref\s+#(\d+)/i);
+          if (refMatch) {
+            const rb = document.createElement("button");
+            rb.type = "button";
+            rb.className = "chip chip-ref";
+            rb.textContent = `Ref #${refMatch[1]}`;
+            rb.addEventListener("click", () => jumpToSeq(Number(refMatch[1])));
+            chips.appendChild(rb);
+          }
         }
 
-        const rawText = m.text || "";
+        const rawText = isUserMsg ? rawTextOrig.replace(/^\[task\]\s*/i, "") : rawTextOrig;
         const isLong = rawText.length > COLLAPSE_LIMIT;
         const isExpanded = state.expandedSeqs.has(m.seq);
         const displayText = isLong && !isExpanded ? truncateMessage(rawText, COLLAPSE_LIMIT) : rawText;
@@ -3409,7 +3661,13 @@ html[data-theme="dark"] .mode-pill-btn.active {
       delBtn.className = "omni-danger-btn";
       delBtn.textContent = "Hapus";
       delBtn.addEventListener("click", async () => {
-        if (!confirm(`Hapus akun "${acc.label}" dari pool Web2API?`)) return;
+        const ok = await macConfirm({
+          title: `Hapus akun "${acc.label}"?`,
+          message: "Akun akan dihapus dari pool Web2API gemini-omni.",
+          confirmText: "Hapus",
+          destructive: true,
+        });
+        if (!ok) return;
         const res = await apiDeleteOmniAccount(acc.id);
         showToast(res.ok ? `Akun ${acc.label} dihapus` : "Gagal menghapus akun");
         loadOmniAccounts();

@@ -48,7 +48,19 @@ def _get_dashboard_html() -> str:
 
 AVATAR_DIR = SCRIPT_DIR / "assets" / "avatars"
 ALLOWED_AVATARS = frozenset(
-    {"coordinator.png", "writer.png", "verifier.png", "researcher.png", "blocked.png"}
+    {
+        "coordinator.png",
+        "writer.png",
+        "verifier.png",
+        "researcher.png",
+        "blocked.png",
+        "coordinator.svg",
+        "writer.svg",
+        "verifier.svg",
+        "researcher.svg",
+        "blocked.svg",
+        "user.svg",
+    }
 )
 SETTINGS_FILE = Path.home() / ".gemini" / "antigravity" / "scratch" / "gemini-desktop-swarm-settings.json"
 ACTIVE_SESSIONS_FILE = SCRIPT_DIR / "active_sessions.json"
@@ -258,8 +270,9 @@ def make_handler(swarm_root: Path | None = None):
                     self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Asset missing"})
                     return
                 data = fpath.read_bytes()
+                ctype = "image/svg+xml; charset=utf-8" if fname.endswith(".svg") else "image/png"
                 self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "public, max-age=3600")
                 self.end_headers()
