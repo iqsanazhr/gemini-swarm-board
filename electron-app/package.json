@@ -13,13 +13,15 @@
     "files": [
       "main.js",
       "preload.js",
+      "icon.ico",
       "package.json"
     ],
     "win": {
       "target": [
         "portable"
       ],
-      "signAndEditExecutable": false
+      "icon": "icon.ico",
+      "signExecutable": false
     },
     "portable": {
       "artifactName": "Gemini-Swarm-Board.exe"
