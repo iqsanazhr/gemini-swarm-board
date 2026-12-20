@@ -22,3 +22,6 @@ swarms/
 # OS
 .DS_Store
 Thumbs.db
+
+# Bundled binary (copied at build time from gemini-omni release)
+electron-app/bin/

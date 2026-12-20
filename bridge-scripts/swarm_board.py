@@ -194,11 +194,17 @@ def create_swarm(
     title: str,
     coordinator: str = "coordinator",
     root: Path | None = None,
+    workspace_dir: str = "",
 ) -> dict[str, Any]:
     coord = _validate_member_name(coordinator)
     slug = re.sub(r"[^a-z0-9]+", "-", (title or "swarm").lower()).strip("-")[:20] or "swarm"
     swarm_id = f"{slug}-{uuid.uuid4().hex[:6]}"
     sdir = get_swarm_dir(swarm_id, root=root)
+    ws_clean = ""
+    if workspace_dir and workspace_dir.strip():
+        wp = Path(workspace_dir.strip()).expanduser().resolve()
+        if wp.is_dir():
+            ws_clean = str(wp)
 
     with _swarm_lock(sdir):
         now = _now_iso()
@@ -208,6 +214,7 @@ def create_swarm(
             "coordinator": coord,
             "created_at": now,
             "state": "active",
+            "workspace_dir": ws_clean,
         }
         members = {
             coord: {
@@ -288,6 +295,44 @@ def create_worker_worktree(
     return {"ok": True, "worktree": str(wt_dir), "branch": branch, "reused": False}
 
 
+def pin_swarm(
+    swarm_id: str,
+    pinned: bool = True,
+    root: Path | None = None,
+) -> dict[str, Any]:
+    sdir = get_swarm_dir(swarm_id, root=root)
+    if not (sdir / "swarm.json").exists():
+        raise FileNotFoundError(f"Swarm '{swarm_id}' not found")
+    with _swarm_lock(sdir):
+        meta = _read_json(sdir / "swarm.json", {})
+        meta["pinned"] = bool(pinned)
+        meta["updated_at"] = _now_iso()
+        _atomic_write_json(sdir / "swarm.json", meta)
+    return {"ok": True, "swarm_id": swarm_id, "pinned": bool(pinned)}
+
+
+def set_swarm_workspace(
+    swarm_id: str,
+    workspace_dir: str,
+    root: Path | None = None,
+) -> dict[str, Any]:
+    sdir = get_swarm_dir(swarm_id, root=root)
+    if not (sdir / "swarm.json").exists():
+        raise FileNotFoundError(f"Swarm '{swarm_id}' not found")
+    ws_clean = ""
+    if workspace_dir and workspace_dir.strip():
+        wp = Path(workspace_dir.strip()).expanduser().resolve()
+        if not wp.is_dir():
+            raise ValueError(f"Workspace folder tidak ditemukan: '{workspace_dir}'")
+        ws_clean = str(wp)
+    with _swarm_lock(sdir):
+        meta = _read_json(sdir / "swarm.json", {})
+        meta["workspace_dir"] = ws_clean
+        meta["updated_at"] = _now_iso()
+        _atomic_write_json(sdir / "swarm.json", meta)
+    return {"ok": True, "swarm_id": swarm_id, "workspace_dir": ws_clean}
+
+
 def list_swarms(root: Path | None = None) -> dict[str, Any]:
     base = root or SWARM_ROOT
     if not base.exists():
@@ -301,12 +346,26 @@ def list_swarms(root: Path | None = None) -> dict[str, Any]:
             continue
         msgs = _read_board_unlocked(d, since=0, channel="*")
         members = _read_json(d / "members.json", {})
+        has_running = any(
+            str(m.get("status", "")).lower() in ("working", "running", "active")
+            for m in members.values()
+            if isinstance(m, dict)
+        )
+        last_activity = (
+            msgs[-1].get("ts")
+            if msgs and msgs[-1].get("ts")
+            else meta.get("updated_at") or meta.get("created_at") or ""
+        )
         items.append(
             {
                 **meta,
+                "pinned": bool(meta.get("pinned", False)),
+                "workspace_dir": meta.get("workspace_dir", ""),
                 "member_count": len(members),
                 "message_count": len(msgs),
                 "last_seq": msgs[-1]["seq"] if msgs else 0,
+                "has_running_worker": has_running,
+                "last_activity_at": last_activity,
             }
         )
     return {"ok": True, "swarms": items}
@@ -1238,8 +1297,8 @@ def dispatch_coordinator_prompt(
 
         posted = post_message(
             swarm_id,
-            sender=coord_name,
-            text=f"[task] {clean_msg}",
+            sender="user",
+            text=clean_msg,
             channel=channel or "main",
             notify=False,
             root=root,

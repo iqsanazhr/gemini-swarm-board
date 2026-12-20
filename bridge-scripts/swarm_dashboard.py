@@ -29,6 +29,9 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import swarm_board  # noqa: E402
 import swarm_dashboard_ui  # noqa: E402
+import swarm_harness_api  # noqa: E402
+
+_TERMINAL_MGR = swarm_harness_api.TerminalManager()
 
 _UI_FILE = SCRIPT_DIR / "swarm_dashboard_ui.py"
 _UI_MTIME_NS = _UI_FILE.stat().st_mtime_ns if _UI_FILE.exists() else 0
@@ -348,6 +351,103 @@ def make_handler(swarm_root: Path | None = None):
                 self._send_json(HTTPStatus.OK, {"ok": True, "accounts": acc_list})
                 return
 
+            if path == "/api/omni/plugins":
+                ok, code, data = _omni_admin_request("GET", "/api/plugins", timeout=6)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data if isinstance(data, dict) else {"ok": ok, "plugins": data})
+                return
+
+            if path == "/api/omni/skills":
+                qs = urllib.parse.parse_qs(parsed.query)
+                q = (qs.get("q") or [""])[0].strip()
+                q_enc = urllib.parse.quote(q, safe="")
+                ok, code, data = _omni_admin_request("GET", f"/api/skills/search?q={q_enc}", timeout=6)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data if isinstance(data, dict) else {"ok": ok, "skills": data})
+                return
+
+            if path.startswith("/api/omni/skills/"):
+                sname = urllib.parse.unquote(path[len("/api/omni/skills/") :]).strip()
+                ok, code, data = _omni_admin_request("GET", f"/api/skills/{urllib.parse.quote(sname, safe='')}", timeout=6)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data)
+                return
+
+            if path == "/api/omni/jobs":
+                ok, code, data = _omni_admin_request("GET", "/api/jobs", timeout=5)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data if isinstance(data, dict) else {"ok": ok, "jobs": data})
+                return
+
+            if path == "/api/omni/undo":
+                ok, code, data = _omni_admin_request("GET", "/api/undo", timeout=5)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data if isinstance(data, dict) else {"ok": ok, "snapshots": data})
+                return
+
+            if path == "/api/workspace/tree":
+                qs = urllib.parse.parse_qs(parsed.query)
+                sid = (qs.get("swarm_id") or [""])[0].strip()
+                sub = (qs.get("sub") or [""])[0].strip()
+                ws = swarm_harness_api.resolve_workspace_dir(sid, root=effective_root)
+                if not ws:
+                    self._send_json(HTTPStatus.OK, {"ok": True, "workspace": "", "entries": [], "note": "Belum ada workspace dipilih"})
+                    return
+                try:
+                    self._send_json(HTTPStatus.OK, swarm_harness_api.list_workspace_tree(ws, sub))
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/workspace/file":
+                qs = urllib.parse.parse_qs(parsed.query)
+                sid = (qs.get("swarm_id") or [""])[0].strip()
+                rel = (qs.get("path") or [""])[0].strip()
+                ws = swarm_harness_api.resolve_workspace_dir(sid, root=effective_root)
+                if not ws:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Workspace belum diatur"})
+                    return
+                try:
+                    self._send_json(HTTPStatus.OK, swarm_harness_api.read_workspace_file(ws, rel))
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": str(exc)})
+                except FileNotFoundError as exc:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/workspace/git-status":
+                qs = urllib.parse.parse_qs(parsed.query)
+                sid = (qs.get("swarm_id") or [""])[0].strip()
+                ws = swarm_harness_api.resolve_workspace_dir(sid, root=effective_root)
+                if not ws:
+                    self._send_json(HTTPStatus.OK, {"ok": True, "is_git": False, "workspace": "", "files": [], "note": "Pilih folder workspace dulu"})
+                    return
+                self._send_json(HTTPStatus.OK, swarm_harness_api.git_status(ws))
+                return
+
+            if path == "/api/workspace/git-diff":
+                qs = urllib.parse.parse_qs(parsed.query)
+                sid = (qs.get("swarm_id") or [""])[0].strip()
+                rel = (qs.get("path") or [""])[0].strip()
+                ws = swarm_harness_api.resolve_workspace_dir(sid, root=effective_root)
+                if not ws:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Workspace belum diatur"})
+                    return
+                try:
+                    self._send_json(HTTPStatus.OK, swarm_harness_api.git_diff(ws, rel))
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/terminal/sessions":
+                qs = urllib.parse.parse_qs(parsed.query)
+                sid = (qs.get("swarm_id") or [""])[0].strip()
+                self._send_json(HTTPStatus.OK, {"ok": True, "sessions": _TERMINAL_MGR.list_sessions(sid)})
+                return
+
+            if path == "/api/automations":
+                self._send_json(HTTPStatus.OK, {"ok": True, "automations": swarm_harness_api.list_automations(root=effective_root)})
+                return
+
             if path == "/api/gateway/status":
                 try:
                     import web2api_worker
@@ -494,10 +594,25 @@ def make_handler(swarm_root: Path | None = None):
                 try:
                     body = self._read_json_body()
                     title = str(body.get("title") or "").strip() or "New Swarm"
-                    res = swarm_board.create_swarm(title=title, root=effective_root)
+                    ws_dir = str(body.get("workspace_dir") or "").strip()
+                    res = swarm_board.create_swarm(title=title, workspace_dir=ws_dir, root=effective_root)
                     self._send_json(HTTPStatus.OK, res)
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path.startswith("/api/swarms/") and path.endswith("/pin"):
+                raw_sid = path[len("/api/swarms/") : -len("/pin")]
+                sid = urllib.parse.unquote(raw_sid)
+                try:
+                    body = self._read_json_body()
+                    pinned = bool(body.get("pinned", True))
+                    res = swarm_board.pin_swarm(sid, pinned=pinned, root=effective_root)
+                    self._send_json(HTTPStatus.OK, res)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                except FileNotFoundError:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Swarm not found"})
                 return
 
             if path.startswith("/api/swarms/") and path.endswith("/archive"):
@@ -655,7 +770,7 @@ def make_handler(swarm_root: Path | None = None):
                 sid = urllib.parse.unquote(raw_sid)
                 try:
                     body = self._read_json_body()
-                    send_to_desktop = bool(body.get("send_to_desktop", False))
+                    send_to_desktop = bool(body.get("send_to_desktop") or body.get("auto_dispatch"))
                     if send_to_desktop:
                         cfg = _read_settings()
                         eff_mode = str(body.get("mode") or cfg.get("default_worker_mode") or "web2api")
@@ -687,6 +802,137 @@ def make_handler(swarm_root: Path | None = None):
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 except FileNotFoundError:
                     self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Swarm not found"})
+                return
+
+            if path.startswith("/api/swarms/") and path.endswith("/workspace"):
+                sid = urllib.parse.unquote(path[len("/api/swarms/") : -len("/workspace")])
+                try:
+                    body = self._read_json_body()
+                    ws = str(body.get("workspace_dir") or "").strip()
+                    res = swarm_board.set_swarm_workspace(sid, ws, root=effective_root)
+                    self._send_json(HTTPStatus.OK, res)
+                except (ValueError, FileNotFoundError) as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/omni/plugins/sync":
+                ok, code, data = _omni_admin_request("POST", "/api/plugins/sync", {}, timeout=12)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data)
+                return
+
+            if path.startswith("/api/omni/plugins/") and (path.endswith("/enable") or path.endswith("/disable")):
+                is_en = path.endswith("/enable")
+                suffix = "/enable" if is_en else "/disable"
+                pid = urllib.parse.unquote(path[len("/api/omni/plugins/") : -len(suffix)])
+                ok, code, data = _omni_admin_request(
+                    "POST",
+                    f"/api/plugins/{urllib.parse.quote(pid, safe='')}{suffix}",
+                    {},
+                    timeout=8,
+                )
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data)
+                return
+
+            if path == "/api/omni/skills/sync":
+                ok, code, data = _omni_admin_request("POST", "/api/skills/sync", {}, timeout=12)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data)
+                return
+
+            if path.startswith("/api/omni/jobs/") and path.endswith("/stop"):
+                jid = urllib.parse.unquote(path[len("/api/omni/jobs/") : -len("/stop")])
+                ok, code, data = _omni_admin_request("POST", f"/api/jobs/{urllib.parse.quote(jid, safe='')}/stop", {}, timeout=6)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data)
+                return
+
+            if path.startswith("/api/omni/undo/") and path.endswith("/restore"):
+                uid = urllib.parse.unquote(path[len("/api/omni/undo/") : -len("/restore")])
+                ok, code, data = _omni_admin_request("POST", f"/api/undo/{urllib.parse.quote(uid, safe='')}", {}, timeout=8)
+                self._send_json(HTTPStatus.OK if ok else (code or HTTPStatus.BAD_GATEWAY), data)
+                return
+
+            if path == "/api/workspace/browse":
+                try:
+                    import subprocess as _sp
+
+                    py_code = (
+                        "import tkinter as tk; from tkinter import filedialog; "
+                        "r = tk.Tk(); r.withdraw(); r.attributes('-topmost', True); "
+                        "p = filedialog.askdirectory(title='Pilih Folder Workspace Proyek'); "
+                        "r.destroy(); print(p or '')"
+                    )
+                    proc = _sp.run(
+                        [sys.executable, "-c", py_code],
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=120,
+                        creationflags=0x08000000 if os.name == "nt" else 0,
+                    )
+                    chosen = (proc.stdout or "").strip()
+                    self._send_json(HTTPStatus.OK, {"ok": True, "canceled": not bool(chosen), "path": chosen})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.OK, {"ok": False, "canceled": True, "path": "", "error": str(exc)})
+                return
+
+            if path == "/api/workspace/git-revert":
+                try:
+                    body = self._read_json_body()
+                    sid = str(body.get("swarm_id") or "").strip()
+                    rel = str(body.get("path") or "").strip()
+                    ws = swarm_harness_api.resolve_workspace_dir(sid, root=effective_root)
+                    if not ws:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Workspace belum diatur"})
+                        return
+                    self._send_json(HTTPStatus.OK, swarm_harness_api.git_revert_file(ws, rel))
+                except PermissionError as exc:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/terminal/run":
+                try:
+                    body = self._read_json_body()
+                    sid = str(body.get("swarm_id") or "").strip()
+                    cmd = str(body.get("command") or "").strip()
+                    ws = swarm_harness_api.resolve_workspace_dir(sid, root=effective_root) or Path.home()
+                    session = _TERMINAL_MGR.run_command(sid, ws, cmd)
+                    self._send_json(HTTPStatus.OK, {"ok": True, "session": session})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path.startswith("/api/terminal/") and path.endswith("/kill"):
+                tid = urllib.parse.unquote(path[len("/api/terminal/") : -len("/kill")])
+                self._send_json(HTTPStatus.OK, _TERMINAL_MGR.kill_session(tid))
+                return
+
+            if path == "/api/automations":
+                try:
+                    body = self._read_json_body()
+                    item = swarm_harness_api.create_automation(
+                        name=str(body.get("name") or ""),
+                        swarm_id=str(body.get("swarm_id") or ""),
+                        prompt=str(body.get("prompt") or ""),
+                        interval_minutes=int(body.get("interval_minutes") or 60),
+                        root=effective_root,
+                    )
+                    self._send_json(HTTPStatus.OK, {"ok": True, "automation": item})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path.startswith("/api/automations/") and path.endswith("/toggle"):
+                aid = urllib.parse.unquote(path[len("/api/automations/") : -len("/toggle")])
+                found = swarm_harness_api.toggle_automation(aid, root=effective_root)
+                self._send_json(HTTPStatus.OK if found else HTTPStatus.NOT_FOUND, {"ok": bool(found), "automation": found})
+                return
+
+            if path.startswith("/api/automations/") and path.endswith("/delete"):
+                aid = urllib.parse.unquote(path[len("/api/automations/") : -len("/delete")])
+                ok = swarm_harness_api.delete_automation(aid, root=effective_root)
+                self._send_json(HTTPStatus.OK if ok else HTTPStatus.NOT_FOUND, {"ok": ok})
                 return
 
             if path == "/api/desktop/switch":

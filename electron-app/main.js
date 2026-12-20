@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require("electron");
 const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const http = require("http");
@@ -38,7 +38,17 @@ const SETTINGS_PATH = path.join(
   "scratch",
   "gemini-desktop-swarm-settings.json"
 );
-const OMNI_EXE = path.join(OMNI_DATA_DIR, "gemini-omni.exe");
+function resolveOmniExe() {
+  const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, "bin", "gemini-omni.exe") : "",
+    path.join(__dirname, "bin", "gemini-omni.exe"),
+    path.join(OMNI_DATA_DIR, "gemini-omni.exe"),
+  ];
+  for (const c of candidates) {
+    if (c && fs.existsSync(c)) return c;
+  }
+  return "";
+}
 
 function readSettings() {
   const defaults = {
@@ -74,22 +84,66 @@ function isUrlUp(urlStr, timeoutMs = 600) {
 
 async function ensureOmniRunning() {
   const s = readSettings();
-  if (!s.auto_start_omni) return;
+  if (!s.auto_start_omni) return false;
   const gwUrl = (s.gateway_url || OMNI_GATEWAY_URL).replace(/\/$/, "");
-  if (await isUrlUp(gwUrl, 600)) return;
-  if (!fs.existsSync(OMNI_EXE)) return;
+  const adminHealthUrl = `${OMNI_ADMIN_URL}/health`;
+  const [gwUp, adminUp] = await Promise.all([isUrlUp(gwUrl, 500), isUrlUp(adminHealthUrl, 500)]);
+  if (gwUp && adminUp) return true;
+
+  const omniExe = resolveOmniExe();
+  if (!omniExe) return false;
+
+  try {
+    fs.mkdirSync(OMNI_DATA_DIR, { recursive: true });
+  } catch {}
+
+  const omniArgs = [
+    omniExe,
+    "serve",
+    "--data-dir",
+    OMNI_DATA_DIR,
+    "--gateway-port",
+    "8081",
+    "--mcp-port",
+    "8767",
+    "--admin-port",
+    "8768",
+  ];
+
+  let spawned = false;
   try {
     // Use pythonw + CREATE_NO_WINDOW (0x08000000) so console-subsystem Rust exe NEVER flashes a terminal window
     const pyCode = [
       "import subprocess,sys",
       "subprocess.Popen(sys.argv[1:],creationflags=0x08000000,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True)",
     ].join(";");
-    const p = spawn(PYTHON_GUI, ["-c", pyCode, OMNI_EXE, "serve", "--data-dir", OMNI_DATA_DIR], {
+    const p = spawn(PYTHON_GUI, ["-c", pyCode, ...omniArgs], {
       windowsHide: true,
       stdio: "ignore",
     });
     p.unref();
+    spawned = true;
   } catch {}
+
+  if (!spawned) {
+    try {
+      const p = spawn(omniExe, omniArgs.slice(1), {
+        windowsHide: true,
+        detached: true,
+        stdio: "ignore",
+      });
+      p.unref();
+    } catch {
+      return false;
+    }
+  }
+
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    const [gOk, aOk] = await Promise.all([isUrlUp(gwUrl, 400), isUrlUp(adminHealthUrl, 400)]);
+    if (gOk && aOk) return true;
+  }
+  return await isUrlUp(adminHealthUrl, 500);
 }
 
 async function ensureAgyBridgeRunning() {
@@ -218,6 +272,7 @@ function createWindow() {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      webviewTag: true,
     },
   });
 
@@ -225,6 +280,15 @@ function createWindow() {
     if (mainWindow) mainWindow.show();
   });
 
+  Menu.setApplicationMenu(null);
+  mainWindow.webContents.on("before-input-event", (_evt, input) => {
+    if (input.type !== "keyDown") return;
+    if ((input.control || input.meta) && input.key.toLowerCase() === "r") {
+      mainWindow.webContents.reload();
+    } else if (input.key === "F12") {
+      mainWindow.webContents.toggleDevTools();
+    }
+  });
   mainWindow.loadURL(DASHBOARD_URL);
 
   mainWindow.on("closed", () => {
@@ -384,6 +448,17 @@ ipcMain.handle("win:toggle-maximize", () => {
   if (mainWindow.isMaximized()) mainWindow.unmaximize();
   else mainWindow.maximize();
 });
+ipcMain.handle("dialog:pick-folder", async () => {
+  if (!mainWindow) return { canceled: true, path: "" };
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: "Pilih Folder Workspace Proyek",
+    properties: ["openDirectory"],
+  });
+  if (res.canceled || !res.filePaths || !res.filePaths.length) {
+    return { canceled: true, path: "" };
+  }
+  return { canceled: false, path: res.filePaths[0] };
+});
 
 ipcMain.handle("omni:login-google", async () => {
   await shell.openExternal("https://gemini.google.com/app");
@@ -451,29 +526,14 @@ ipcMain.handle("omni:open-admin", () => {
   return { ok: true };
 });
 
-function setGeminiGhost(state) {
-  try {
-    const args = ["-m", "cli_anything.gemini_desktop.gemini_desktop_cli", "ghost", state];
-    if (state === "off") {
-      spawnSync(PYTHON_GUI, args, { windowsHide: true, timeout: 3000, stdio: "ignore" });
-    } else {
-      spawn(PYTHON_GUI, args, { windowsHide: true, stdio: "ignore" });
-    }
-  } catch {}
-}
-
 app.whenReady().then(async () => {
-  await ensureBackendRunning();
+  // Start Swarm Board backend + bundled Gemini Omni daemon in parallel (100% Web2API, zero Win UI)
+  await Promise.all([ensureBackendRunning(), ensureOmniRunning()]);
   createWindow();
-  const s = readSettings();
-  if (s.auto_ghost) setGeminiGhost("on");
-  // Launch bundled services in background so UI opens instantly
-  ensureOmniRunning();
   ensureAgyBridgeRunning();
 });
 
 app.on("window-all-closed", () => {
-  setGeminiGhost("off");
   if (ownedServer) {
     try {
       ownedServer.kill();

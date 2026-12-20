@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("swarmWindow", {
   close: () => ipcRenderer.invoke("win:close"),
   minimize: () => ipcRenderer.invoke("win:minimize"),
   toggleMaximize: () => ipcRenderer.invoke("win:toggle-maximize"),
+  pickFolder: () => ipcRenderer.invoke("dialog:pick-folder"),
 });
 
 contextBridge.exposeInMainWorld("omniBridge", {
