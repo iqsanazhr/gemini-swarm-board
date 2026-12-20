@@ -935,7 +935,7 @@ def spawn_worker_chat(
     try:
         gd = _import_gemini_desktop()
         before_titles = _safe_list_chat_titles(gd, timeout=3.0) if not dry_run else []
-        ui_res = gd.new_chat(prompt=prompt, mode=norm_mode, send=True, dry_run=dry_run)
+        ui_res = gd.new_chat(prompt=prompt, mode="task", send=True, dry_run=dry_run)
         spawned_ok = bool(ui_res.get("ok"))
 
         if spawned_ok and not dry_run and capture_title_timeout > 0:
@@ -1233,7 +1233,8 @@ def dispatch_coordinator_prompt(
     try:
         gd = _import_gemini_desktop()
         before_titles = _safe_list_chat_titles(gd, timeout=3.0) if not dry_run else []
-        ui_res = gd.new_chat(prompt=wrapped, mode=mode, send=True, dry_run=dry_run)
+        # Always enforce Gemini Desktop 'Tugas' (task) mode, never plain 'Obrolan' (chat)
+        ui_res = gd.new_chat(prompt=wrapped, mode="task", send=True, dry_run=dry_run)
         spawned_ok = bool(ui_res.get("ok"))
 
         if spawned_ok and not dry_run and capture_title_timeout > 0:
