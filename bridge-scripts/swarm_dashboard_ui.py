@@ -1391,7 +1391,374 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   }
 
   /* Toast */
-  .toast {
+.modal-card {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  transform: scale(0.96);
+  opacity: 0;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 180ms ease-out;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.modal-backdrop.open .modal-card { transform: scale(1); opacity: 1; }
+
+@keyframes sendSpin { to { transform: rotate(360deg); } }
+.send-btn .send-spin {
+  width: 15px; height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: sendSpin 650ms linear infinite;
+}
+.send-btn.is-loading { opacity: 0.92; cursor: wait; }
+
+/* === Unified Spacedive Split-Pane Settings Window === */
+.sd-modal {
+  max-width: 780px;
+  width: min(94vw, 780px);
+  height: min(560px, 84vh);
+  display: grid;
+  grid-template-columns: 206px 1fr;
+  border-radius: 18px !important;
+  overflow: hidden;
+  background: #FFFFFF;
+  color: #1D1D1F;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.14),
+    0 24px 60px -12px rgba(15, 23, 42, 0.28),
+    0 6px 16px -4px rgba(15, 23, 42, 0.10);
+}
+html[data-theme="dark"] .sd-modal {
+  background: #1C1C1F;
+  color: #F5F5F7;
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    0 28px 64px -12px rgba(0, 0, 0, 0.65);
+}
+.sd-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 12px 12px;
+  background: #F4F5F7;
+  color: #1D1D1F;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  min-height: 0;
+}
+html[data-theme="dark"] .sd-sidebar {
+  background: #161619;
+  color: #F5F5F7;
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+.sd-dots, .pop-dots {
+  display: flex; align-items: center; gap: 7px; padding: 2px 4px 16px;
+}
+.pop-dots { padding: 0; }
+.pop-dot {
+  flex: 0 0 12px;
+  width: 12px !important;
+  height: 12px !important;
+  min-width: 12px !important;
+  min-height: 12px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  padding: 0 !important;
+  cursor: pointer;
+  display: inline-block;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pop-dot:active { transform: scale(0.88); }
+.pop-dot.close { background: #FF5F57 !important; }
+.pop-dot.min { background: #FEBC2E !important; }
+.pop-dot.zoom { background: #28C840 !important; }
+
+.sd-sec-lbl {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: #6E6E73;
+  padding: 0 8px 8px;
+}
+html[data-theme="dark"] .sd-sec-lbl { color: #98989D; }
+.sd-nav { display: flex; flex-direction: column; gap: 3px; }
+.sd-nav-btn {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; border: 0; background: transparent;
+  color: #1D1D1F;
+  padding: 7px 8px; border-radius: 9px; cursor: pointer;
+  font-size: 12.5px; font-weight: 500; text-align: left;
+  transition: background-color 140ms ease-out, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+html[data-theme="dark"] .sd-nav-btn { color: #F5F5F7; }
+.sd-nav-btn:active { transform: scale(0.98); }
+@media (hover: hover) and (pointer: fine) {
+  .sd-nav-btn:hover { background: rgba(0, 0, 0, 0.05); }
+  html[data-theme="dark"] .sd-nav-btn:hover { background: rgba(255, 255, 255, 0.06); }
+}
+.sd-nav-btn.active { background: rgba(0, 0, 0, 0.08); font-weight: 600; color: #1D1D1F; }
+html[data-theme="dark"] .sd-nav-btn.active { background: rgba(255, 255, 255, 0.12); color: #F5F5F7; }
+.sd-sq {
+  width: 22px; height: 22px; border-radius: 6px;
+  display: grid; place-items: center; color: #FFFFFF; flex-shrink: 0;
+  font-size: 11px; font-weight: 700;
+}
+.sd-sq.blue { background: linear-gradient(180deg, #1E90FF, #0066D6); }
+.sd-sq.slate { background: linear-gradient(180deg, #64748B, #475569); }
+.sd-sq.purple { background: linear-gradient(180deg, #8B5CF6, #6D28D9); }
+.sd-nav-lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-nav-meta { font-size: 11px; color: #6E6E73; font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] .sd-nav-meta { color: #98989D; }
+.sd-nav-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(120, 120, 128, 0.35); flex-shrink: 0; }
+.sd-nav-dot.on { background: #28CD41; }
+
+.sd-active-card {
+  margin-top: auto;
+  padding: 10px 11px; border-radius: 10px;
+  background: #FFFFFF; color: #1D1D1F;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.07);
+}
+html[data-theme="dark"] .sd-active-card {
+  background: #222226; color: #F5F5F7;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.sd-ac-k { font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6E6E73; }
+html[data-theme="dark"] .sd-ac-k { color: #98989D; }
+.sd-ac-v { font-size: 12.5px; font-weight: 600; color: #1D1D1F; margin-top: 2px; }
+html[data-theme="dark"] .sd-ac-v { color: #F5F5F7; }
+.sd-ac-s { font-size: 10.5px; color: #6E6E73; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme="dark"] .sd-ac-s { color: #98989D; }
+.sd-ac-foot {
+  display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 500;
+  margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(0, 0, 0, 0.06); color: #248A3D;
+}
+html[data-theme="dark"] .sd-ac-foot { border-top-color: rgba(255, 255, 255, 0.08); color: #30D158; }
+
+.sd-main {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  background: #FFFFFF; color: #1D1D1F;
+}
+html[data-theme="dark"] .sd-main { background: #1C1C1F; color: #F5F5F7; }
+.sd-main-head {
+  height: 48px; padding: 0 18px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+  flex-shrink: 0;
+}
+html[data-theme="dark"] .sd-main-head { border-bottom-color: rgba(255, 255, 255, 0.08); }
+.sd-main-title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: #1D1D1F; }
+html[data-theme="dark"] .sd-main-title { color: #F5F5F7; }
+.sd-main-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: #6E6E73; }
+html[data-theme="dark"] .sd-main-badge { color: #98989D; }
+.sd-main-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 12px;
+  scrollbar-width: thin; scrollbar-color: rgba(120, 120, 128, 0.28) transparent;
+}
+.sd-main-body::-webkit-scrollbar { width: 6px; }
+.sd-main-body::-webkit-scrollbar-thumb { background: rgba(120, 120, 128, 0.28); border-radius: 999px; }
+.sd-pane { display: none; flex-direction: column; gap: 12px; }
+.sd-pane.active { display: flex; }
+
+.sd-card {
+  border-radius: 12px; padding: 13px 14px;
+  background: #F5F5F7; color: #1D1D1F;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  display: flex; flex-direction: column; gap: 10px;
+}
+html[data-theme="dark"] .sd-card {
+  background: #232327; color: #F5F5F7;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.sd-row-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sd-seg {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+  padding: 3px; border-radius: 9px;
+  background: rgba(0, 0, 0, 0.06);
+}
+html[data-theme="dark"] .sd-seg { background: rgba(255, 255, 255, 0.07); }
+.sd-seg-btn {
+  border: 0; background: transparent; color: #1D1D1F;
+  padding: 6px 8px; border-radius: 7px; font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: background-color 140ms ease-out, transform 120ms ease-out;
+}
+html[data-theme="dark"] .sd-seg-btn { color: #F5F5F7; }
+.sd-seg-btn:active { transform: scale(0.97); }
+.sd-seg-btn.active {
+  background: #FFFFFF; font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+html[data-theme="dark"] .sd-seg-btn.active {
+  background: #333338;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(255, 255, 255, 0.10);
+}
+.sd-btn-blue, .omni-primary-btn {
+  padding: 7px 14px; border-radius: 8px; border: 0;
+  background: #0071E3; color: #FFFFFF; font-size: 12.5px; font-weight: 500;
+  cursor: pointer; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), opacity 140ms ease-out;
+}
+.sd-btn-blue:active, .omni-primary-btn:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .sd-btn-blue:hover, .omni-primary-btn:hover { opacity: 0.92; }
+}
+
+/* === Liquid Glass Transcript Modal === */
+.omni-modal-card {
+  max-width: 720px; width: min(94vw, 720px); max-height: 86vh;
+  display: flex; flex-direction: column;
+  border-radius: 20px !important;
+  background: #FFFFFF; color: #1D1D1F;
+  box-shadow: 0 0 0 0.5px rgba(0,0,0,0.14), 0 24px 56px -12px rgba(15,23,42,0.26);
+}
+html[data-theme="dark"] .omni-modal-card {
+  background: #1C1C1F; color: #F5F5F7;
+  box-shadow: 0 0 0 0.5px rgba(255,255,255,0.16), 0 24px 56px -12px rgba(0,0,0,0.65);
+}
+.omni-modal-card .modal-head {
+  height: 44px; padding: 0 14px 0 16px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+  border-bottom: 1px solid rgba(0,0,0,0.07); flex-shrink: 0;
+}
+html[data-theme="dark"] .omni-modal-card .modal-head { border-bottom-color: rgba(255,255,255,0.08); }
+.omni-modal-card .modal-head .modal-title {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 13.5px; font-weight: 600; justify-self: center;
+}
+.omni-modal-card .modal-head .pop-head-right { justify-self: end; display: inline-flex; align-items: center; gap: 6px; }
+.omni-body {
+  padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(120,120,128,0.28) transparent;
+}
+.omni-body::-webkit-scrollbar { width: 6px; }
+.omni-body::-webkit-scrollbar-thumb { background: rgba(120,120,128,0.28); border-radius: 999px; }
+
+/* === Inputs, Grouped Cards, Account Cards, Apple Switches === */
+.sd-modal input[type="text"],
+.sd-modal input[type="number"],
+.sd-modal select,
+.omni-limits input[type="number"] {
+  outline: none;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #FFFFFF;
+  color: #1D1D1F;
+  border-radius: 8px;
+  transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+html[data-theme="dark"] .sd-modal input[type="text"],
+html[data-theme="dark"] .sd-modal input[type="number"],
+html[data-theme="dark"] .sd-modal select,
+html[data-theme="dark"] .omni-limits input[type="number"] {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #2C2C2E;
+  color: #F5F5F7;
+}
+.sd-modal input[type="text"]:focus,
+.sd-modal input[type="number"]:focus,
+.sd-modal select:focus,
+.omni-limits input[type="number"]:focus {
+  border-color: #0071E3;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.20);
+}
+.omni-card {
+  border-radius: 12px; padding: 13px 14px;
+  background: #F5F5F7; color: #1D1D1F;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  display: flex; flex-direction: column; gap: 10px;
+}
+html[data-theme="dark"] .omni-card {
+  background: #232327; color: #F5F5F7;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.omni-card-head { display: flex; align-items: center; gap: 10px; }
+.omni-avatar {
+  width: 32px; height: 32px; border-radius: 9px;
+  display: grid; place-items: center; font-weight: 700; font-size: 12px;
+  background: linear-gradient(135deg, #0071E3, #5856D6); color: #FFFFFF; flex-shrink: 0;
+}
+.omni-meta { flex: 1; min-width: 0; }
+.omni-name { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.omni-sub { font-size: 11px; color: #6E6E73; margin-top: 2px; }
+html[data-theme="dark"] .omni-sub { color: #98989D; }
+.omni-badge {
+  font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+  letter-spacing: 0.02em; text-transform: uppercase;
+  background: rgba(0, 113, 227, 0.12); color: #0071E3;
+}
+.omni-badge.st-active { background: rgba(40, 205, 65, 0.14); color: #248A3D; }
+.omni-badge.st-cooldown { background: rgba(255, 149, 0, 0.16); color: #B25000; }
+.omni-badge.st-disabled { background: rgba(142, 142, 147, 0.18); color: #636366; }
+html[data-theme="dark"] .omni-badge.st-active { color: #30D158; }
+.omni-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.omni-bar-box { display: flex; flex-direction: column; gap: 4px; }
+.omni-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: #6E6E73; font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] .omni-bar-label { color: #98989D; }
+.omni-bar-track { height: 6px; border-radius: 999px; background: rgba(120, 120, 128, 0.18); overflow: hidden; }
+.omni-bar-fill { height: 100%; border-radius: 999px; background: #28CD41; transition: width 220ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms ease-out; }
+.omni-bar-fill.warn { background: #FF9500; }
+.omni-bar-fill.crit { background: #FF3B30; }
+.omni-limits { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #6E6E73; padding-top: 9px; border-top: 1px solid rgba(0,0,0,0.06); }
+html[data-theme="dark"] .omni-limits { color: #98989D; border-top-color: rgba(255,255,255,0.07); }
+.omni-limits input[type="number"] { width: 70px; padding: 4px 6px; font-size: 12px; }
+.omni-danger-btn { padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,59,48,0.28); background: transparent; color: #FF3B30; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+.omni-empty {
+  text-align: center; padding: 28px 18px; border-radius: 12px;
+  background: #F5F5F7; color: #6E6E73;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.05); font-size: 12.5px; line-height: 1.55;
+}
+html[data-theme="dark"] .omni-empty { background: #232327; color: #98989D; box-shadow: 0 0 0 1px rgba(255,255,255,0.07); }
+
+.set-section { display: flex; flex-direction: column; gap: 6px; }
+.set-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6E6E73; padding: 0 4px; }
+html[data-theme="dark"] .set-title { color: #98989D; }
+.set-group {
+  background: #F5F5F7; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.06);
+}
+html[data-theme="dark"] .set-group { background: #232327; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); }
+.set-svc-row {
+  display: flex; align-items: center; gap: 11px; padding: 10px 14px;
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+}
+html[data-theme="dark"] .set-svc-row { border-bottom-color: rgba(255,255,255,0.07); }
+.set-svc-row:last-child { border-bottom: 0; }
+.set-svc-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(120,120,128,0.38); flex-shrink: 0; }
+.set-svc-dot.on { background: #28CD41; box-shadow: 0 0 0 3px rgba(40,205,65,0.18); }
+.set-svc-info { flex: 1; min-width: 0; }
+.set-svc-name { font-size: 12.5px; font-weight: 600; }
+.set-svc-sub { font-size: 11px; color: #6E6E73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme="dark"] .set-svc-sub { color: #98989D; }
+.set-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 13px 14px;
+  background: #F5F5F7; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,0.06);
+}
+html[data-theme="dark"] .set-grid { background: #232327; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); }
+.set-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 500; color: #6E6E73; }
+html[data-theme="dark"] .set-field { color: #98989D; }
+.set-field input, .set-field select { padding: 6px 9px; font-size: 12.5px; }
+.set-toggle {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; padding: 10px 14px;
+  border-bottom: 1px solid rgba(0,0,0,0.06); cursor: pointer; user-select: none;
+}
+html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07); }
+.set-toggle:last-child { border-bottom: 0; }
+.set-toggle input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 36px; height: 21px; border-radius: 999px;
+  background: rgba(120,120,128,0.28);
+  position: relative; cursor: pointer; flex-shrink: 0; border: 0; outline: none;
+  transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.set-toggle input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 17px; height: 17px; border-radius: 50%; background: #FFFFFF;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.18);
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.set-toggle input[type="checkbox"]:checked { background: #28CD41; }
+.set-toggle input[type="checkbox"]:checked::after { transform: translateX(15px); }
+.titlebar-right { gap: 6px; }
+.titlebar-right .pill-btn { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; border-radius: 8px; }
+.titlebar-right .icon-btn { width: 28px; height: 28px; border-radius: 8px; }
+.tb-divider { width: 1px; height: 16px; background: rgba(120,120,128,0.22); margin: 0 2px; }
+
+.toast {
     position: fixed;
     bottom: 24px;
     left: 50%;
@@ -1422,7 +1789,30 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     .sidebar-right { display: none; }
   }
 
-  @media (prefers-reduced-motion: reduce) {
+  .sess-msg {
+  border-radius: 12px; padding: 10px 13px; font-size: 12.5px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+[data-theme="dark"] .sess-msg {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.09);
+}
+.sess-msg.role-user { background: rgba(0, 113, 227, 0.10); }
+.sess-msg.role-tool {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px; opacity: 0.88;
+  background: rgba(0, 0, 0, 0.04);
+}
+[data-theme="dark"] .sess-msg.role-tool { background: rgba(0, 0, 0, 0.30); }
+.sess-msg.role-system { opacity: 0.65; font-size: 11.5px; }
+.sess-role {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; opacity: 0.62; margin-bottom: 4px;
+}
+.member-row { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.001ms !important;
       animation-iteration-count: 1 !important;
@@ -1446,19 +1836,30 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       </div>
       <div class="titlebar-center" id="titlebarRoom">—</div>
       <div class="titlebar-right">
-        <button class="pill-btn" id="btnGhost" type="button" title="Sembunyikan Gemini Desktop (Ghost Mode alpha=1, klik tembus)">
+        <button class="pill-btn" id="btnGateway" type="button" title="Status gemini-omni Web2API Gateway (klik untuk cek ulang)">
+          <span id="gwDot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#C7C7CC;margin-right:2px;transition:background-color 160ms ease-out;"></span>
+          <span id="gwLabel">Web2API</span>
+        </button>
+        <button class="pill-btn" id="btnAccounts" type="button" title="Multi-Akun Google &amp; Usage Limit" style="display:none;">
+          <svg class="lucide" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span id="accBtnLabel">Akun</span>
+        </button>
+        <span class="tb-divider" aria-hidden="true"></span>
+        <button class="icon-btn" id="btnGhost" type="button" title="Sembunyikan Gemini Desktop (Ghost Mode)" aria-label="Sembunyikan Gemini Desktop">
           <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
-          <span id="ghostLabel">Sembunyikan</span>
+          <span id="ghostLabel" style="display:none;">Sembunyikan</span>
         </button>
-        <button class="pill-btn" id="btnBringGemini" type="button" title="Fokuskan & tampilkan jendela Gemini Desktop">
+        <button class="icon-btn" id="btnBringGemini" type="button" title="Tampilkan jendela Gemini Desktop" aria-label="Buka Jendela Gemini">
           <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/></svg>
-          <span>Buka Jendela Gemini</span>
         </button>
-        <button class="pill-btn" id="btnTheme" type="button" title="Ganti tema Light / Dark" aria-label="Ganti tema Light / Dark">
+        <button class="icon-btn" id="btnTheme" type="button" title="Ganti tema Light / Dark" aria-label="Ganti tema Light / Dark">
           <span id="themeIcon" aria-hidden="true"></span>
-          <span id="themeLabel">Dark</span>
+          <span id="themeLabel" style="display:none;">Dark</span>
         </button>
-        <button class="icon-btn" id="btnRefresh" type="button" title="Muat ulang" aria-label="Muat ulang">
+        <button class="icon-btn" id="btnSettings" type="button" title="Pengaturan Sistem (Web2API, Bridge &amp; Limit)" aria-label="Pengaturan">
+          <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnRefresh" type="button" title="Muat ulang" aria-label="Muat ulang" style="display:none;">
           <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
         </button>
       </div>
@@ -1571,6 +1972,176 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <button class="icon-btn" id="btnClosePreview" type="button" title="Tutup (ESC)" aria-label="Tutup">×</button>
     </div>
     <pre class="modal-pre" id="previewBody"></pre>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="accountsModal" role="dialog" aria-modal="true" style="display:none;"></div>
+
+<div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-label="Pengaturan Swarm">
+  <div class="modal-card sd-modal">
+    <aside class="sd-sidebar">
+      <div class="sd-dots">
+        <button class="pop-dot close" id="btnCloseSettings" type="button" title="Tutup (ESC)" aria-label="Tutup"></button>
+        <span class="pop-dot min" aria-hidden="true"></span>
+        <span class="pop-dot zoom" aria-hidden="true"></span>
+      </div>
+      <div class="sd-sec-lbl">Pengaturan</div>
+      <nav class="sd-nav" aria-label="Kategori Pengaturan">
+        <button class="sd-nav-btn active" type="button" data-sd-tab="accounts">
+          <span class="sd-sq blue">G</span>
+          <span class="sd-nav-lbl">Akun &amp; Kuota</span>
+          <span class="sd-nav-dot" id="sdNavAccDot"></span>
+        </button>
+        <button class="sd-nav-btn" type="button" data-sd-tab="services">
+          <span class="sd-sq slate">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="M8 22a4 4 0 0 1 8 0"/></svg>
+          </span>
+          <span class="sd-nav-lbl">Layanan &amp; Bridge</span>
+          <span class="sd-nav-meta" id="sdNavSvcBadge">1/2</span>
+        </button>
+        <button class="sd-nav-btn" type="button" data-sd-tab="workers">
+          <span class="sd-sq purple">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </span>
+          <span class="sd-nav-lbl">Worker &amp; Limit</span>
+          <span class="sd-nav-meta" id="sdNavModeBadge">2</span>
+        </button>
+      </nav>
+      <div class="sd-active-card">
+        <div class="sd-ac-k">Active Engine</div>
+        <div class="sd-ac-v" id="sdAcEngine">web2api</div>
+        <div class="sd-ac-s" id="sdAcUrl">http://127.0.0.1:8081</div>
+        <div class="sd-ac-foot"><span class="sd-nav-dot on" id="sdAcDot"></span><span id="sdAcStatus">Gateway Online</span></div>
+      </div>
+    </aside>
+
+    <div class="sd-main">
+      <div class="sd-main-head">
+        <span class="sd-main-title" id="sdPaneTitle">Akun &amp; Kuota</span>
+        <span class="sd-main-badge">
+          <span class="sd-nav-dot" id="sdHeadDot"></span>
+          <span id="omniModalGw">checking...</span>
+        </span>
+      </div>
+      <div class="sd-main-body">
+        <!-- Pane 1: Akun & Kuota -->
+        <div class="sd-pane active" data-sd-pane="accounts">
+          <div class="sd-card">
+            <div class="sd-row-split">
+              <div style="font-size:12px;font-weight:600;">Tambah Akun Google (Web2API)</div>
+              <button class="pill-btn" id="btnOmniAdmin" type="button">Admin :8768 ↗</button>
+            </div>
+            <div class="sd-row-split">
+              <input type="text" id="omniNewLabel" placeholder="Label akun (opsional, mis. Akun Utama)" style="flex:1;min-width:180px;padding:7px 10px;font-size:12.5px;" />
+              <button class="sd-btn-blue" id="btnOmniLogin" type="button">+ Login Google</button>
+              <button class="pill-btn" id="btnOmniRefresh" type="button" style="display:none;">Refresh</button>
+            </div>
+          </div>
+          <div id="omniAccountsBody" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="omni-empty">Memuat daftar akun Web2API...</div>
+          </div>
+        </div>
+
+        <!-- Pane 2: Layanan & Bridge -->
+        <div class="sd-pane" data-sd-pane="services">
+          <div class="set-section">
+            <div class="set-title">Layanan Terbundel</div>
+            <div class="set-group">
+              <div class="set-svc-row">
+                <span class="set-svc-dot on"></span>
+                <div class="set-svc-info">
+                  <div class="set-svc-name">Gemini Swarm Board</div>
+                  <div class="set-svc-sub">http://127.0.0.1:8765</div>
+                </div>
+                <span class="omni-badge st-active">online</span>
+              </div>
+              <div class="set-svc-row">
+                <span class="set-svc-dot" id="setOmniDot"></span>
+                <div class="set-svc-info">
+                  <div class="set-svc-name">gemini-omni Web2API Gateway</div>
+                  <div class="set-svc-sub" id="setOmniSub">http://127.0.0.1:8081</div>
+                </div>
+                <button class="pill-btn" id="btnSetOmniToggle" type="button">Start</button>
+              </div>
+              <div class="set-svc-row">
+                <span class="set-svc-dot" id="setBridgeDot"></span>
+                <div class="set-svc-info">
+                  <div class="set-svc-name">AGY Omni MCP Bridge (/bridge-mcp-agy)</div>
+                  <div class="set-svc-sub" id="setBridgeSub">Port 8085 · offline</div>
+                </div>
+                <button class="pill-btn" id="btnCopyMcpUrl" type="button" style="display:none;">Salin /mcp</button>
+                <button class="pill-btn" id="btnSetBridgeToggle" type="button">Start</button>
+              </div>
+            </div>
+          </div>
+          <div class="set-section">
+            <div class="set-title">Auto-Start saat Aplikasi Dibuka</div>
+            <div class="set-group">
+              <label class="set-toggle"><span>Auto-nyalakan gemini-omni Web2API</span><input type="checkbox" id="chkAutoOmni" /></label>
+              <label class="set-toggle"><span>Auto-nyalakan AGY Omni MCP Bridge</span><input type="checkbox" id="chkAutoBridge" /></label>
+              <label class="set-toggle"><span>Auto Ghost Mode Gemini Desktop</span><input type="checkbox" id="chkAutoGhost" /></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pane 3: Worker & Limit -->
+        <div class="sd-pane" data-sd-pane="workers">
+          <div class="sd-card">
+            <div style="font-size:12px;font-weight:600;">Default Worker Mode</div>
+            <div class="sd-seg" role="group" aria-label="Default Worker Mode">
+              <button type="button" class="sd-seg-btn active" data-mode="web2api">web2api</button>
+              <button type="button" class="sd-seg-btn" data-mode="omni_agent">omni_agent</button>
+              <button type="button" class="sd-seg-btn" data-mode="task">task (UIA)</button>
+            </div>
+            <select id="selDefaultMode" style="display:none;">
+              <option value="web2api">web2api</option>
+              <option value="omni_agent">omni_agent</option>
+              <option value="task">task</option>
+            </select>
+          </div>
+          <div class="set-grid">
+            <label class="set-field"><span>Gateway URL</span>
+              <input type="text" id="inpGwUrl" placeholder="http://127.0.0.1:8081" />
+            </label>
+            <label class="set-field"><span>Default Model (opsional)</span>
+              <input type="text" id="inpDefaultModel" placeholder="otomatis dari /v1/models" />
+            </label>
+            <label class="set-field"><span>Max Steps Tool Loop</span>
+              <input type="number" id="inpMaxSteps" min="1" max="50" value="12" />
+            </label>
+            <label class="set-field"><span>Jeda antar Step (detik)</span>
+              <input type="number" id="inpStepDelay" min="0" max="60" step="0.5" value="2" />
+            </label>
+            <label class="set-field" style="grid-column:span 2;"><span>Maks Worker Web2API Paralel</span>
+              <input type="number" id="inpMaxConc" min="1" max="10" value="2" />
+            </label>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button class="pill-btn" id="btnRefreshServices" type="button" style="display:none;">Cek Status</button>
+            <button class="sd-btn-blue" id="btnSaveSettings" type="button">Simpan Pengaturan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="sessionModal" role="dialog" aria-modal="true" aria-label="Transkrip Chat AI Worker">
+  <div class="modal-card omni-modal-card" style="max-width:740px;">
+    <div class="modal-head">
+      <div class="pop-dots">
+        <button class="pop-dot close" id="btnCloseSession" type="button" title="Tutup (ESC)" aria-label="Tutup"></button>
+        <span class="pop-dot min" aria-hidden="true"></span>
+        <span class="pop-dot zoom" aria-hidden="true"></span>
+      </div>
+      <span class="modal-title" id="sessionTitle">Transkrip Chat AI</span>
+      <div class="pop-head-right">
+        <span class="meta-pill" id="sessionMeta">—</span>
+      </div>
+    </div>
+    <div class="omni-body" id="sessionBody">
+      <div class="omni-empty">Pilih worker untuk melihat riwayat chat lengkap.</div>
+    </div>
   </div>
 </div>
 
@@ -1963,6 +2534,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     for (const mem of mEntries) {
       const mr = document.createElement("div");
       mr.className = "member-row";
+      mr.title = "Klik untuk lihat transkrip chat AI lengkap";
+      mr.addEventListener("click", () => openWorkerSession(mem.name));
       const av = document.createElement("img");
       av.className = "avatar-sm";
       av.src = avatarFor(mem.name, mem.role, mem.status);
@@ -1984,7 +2557,14 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       sub.className = "member-sub";
       const mode = document.createElement("span");
       mode.className = "mode-badge";
-      mode.textContent = mem.mode === "task" || mem.role !== "coordinator" ? "mode: Tugas" : "coordinator";
+      const eng = (mem.engine || mem.mode || "").toLowerCase();
+      if (eng === "web2api") {
+        mode.textContent = mem.model ? `WEB2API · ${mem.model}` : "WEB2API";
+      } else if (eng === "omni_agent") {
+        mode.textContent = "OMNI AGENT";
+      } else {
+        mode.textContent = mem.mode === "task" || mem.role !== "coordinator" ? "mode: Tugas" : "coordinator";
+      }
       const sseq = document.createElement("span");
       sseq.textContent = `seq #${mem.last_seen_seq || 0}`;
       if (mem.worktree) {
@@ -2206,14 +2786,27 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
   async function sendMessage() {
     if (!state.activeId) return;
+    const btn = $("btnSend");
+    if (btn.disabled) return;
     const input = $("composerInput");
-    let text = input.value.trim();
+    const rawDraft = input.value;
+    let text = rawDraft.trim();
     if (!text) return;
-    if ($("chkDone").checked && !/^\[done\]/i.test(text)) {
+    const wasDone = Boolean($("chkDone").checked);
+    if (wasDone && !/^\[done\]/i.test(text)) {
       text = `[done] ${text}`;
     }
     const sendToDesktop = Boolean($("chkGemini") && $("chkGemini").checked);
-    $("btnSend").disabled = true;
+    const origHtml = btn.innerHTML;
+
+    // Optimistic UI: clear input immediately & switch send button to spinner
+    input.value = "";
+    input.style.height = "auto";
+    $("chkDone").checked = false;
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    btn.setAttribute("aria-busy", "true");
+    btn.innerHTML = `<span class="send-spin" aria-hidden="true"></span>`;
     if (sendToDesktop) showToast("Membuka / mengirim ke Coordinator di Gemini Desktop…");
     try {
       const res = await fetch(`/api/swarms/${encodeURIComponent(state.activeId)}/post`, {
@@ -2229,18 +2822,21 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       });
       const data = await res.json();
       if (!res.ok || data.ok === false) throw new Error(data.error || "Gagal mengirim pesan");
-      input.value = "";
-      input.style.height = "auto";
-      $("chkDone").checked = false;
       if (sendToDesktop) {
         if (data.reused_chat) showToast(`Terkirim ke Coordinator (${data.chat_title})`);
         else if (data.launched_coordinator) showToast(data.chat_title ? `Coordinator dibuka: ${data.chat_title}` : "Coordinator dibuka di Gemini Desktop!");
         else showToast("Tercatat di board (buka Gemini Desktop secara manual)");
       }
     } catch (e) {
+      // Restore draft only if sending failed so user never loses text
+      if (!input.value) input.value = rawDraft;
+      $("chkDone").checked = wasDone;
       showToast(String(e));
     } finally {
-      $("btnSend").disabled = false;
+      btn.disabled = false;
+      btn.classList.remove("is-loading");
+      btn.removeAttribute("aria-busy");
+      btn.innerHTML = origHtml;
       input.focus();
     }
   }
@@ -2346,6 +2942,423 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       showToast("Gagal menghubungi bridge lokal");
     }
   });
+  async function refreshGatewayStatus(notify = false) {
+    try {
+      const res = await fetch("/api/gateway/status");
+      const data = await res.json();
+      const online = Boolean(data.online);
+      $("gwDot").style.background = online ? "#28CD41" : "#C7C7CC";
+      $("gwLabel").textContent = online ? `Web2API` : "Web2API";
+      const modalPill = $("omniModalGw");
+      if (modalPill) modalPill.textContent = online ? `${data.account_tier || "online"} · ${(data.models || []).length} model` : "offline";
+      const headDot = $("sdHeadDot");
+      if (headDot) headDot.className = `sd-nav-dot ${online ? "on" : ""}`;
+      const acDot = $("sdAcDot");
+      if (acDot) acDot.className = `sd-nav-dot ${online ? "on" : ""}`;
+      const acSt = $("sdAcStatus");
+      if (acSt) acSt.textContent = online ? "Gateway Online" : "Gateway Offline";
+      $("btnGateway").title = online
+        ? `Web2API online (${data.url}) · ${(data.models || []).length} models`
+        : `Web2API offline (${data.url || "http://127.0.0.1:8081"}) — klik untuk cek ulang`;
+      if (notify) {
+        showToast(online ? `Web2API Gateway online (${data.url})` : `Web2API Gateway offline: ${data.error || data.url}`);
+      }
+    } catch {
+      $("gwDot").style.background = "#9ca3af";
+      $("gwLabel").textContent = "Web2API: OFF";
+    }
+  }
+
+  function _barClass(pct) {
+    if (pct >= 95) return "crit";
+    if (pct >= 75) return "warn";
+    return "";
+  }
+
+  async function apiListOmniAccounts() {
+    if (window.omniBridge && window.omniBridge.isAvailable) {
+      return window.omniBridge.listAccounts();
+    }
+    const r = await fetch("/api/omni/accounts");
+    return r.json();
+  }
+
+  async function apiPatchOmniAccount(id, patch) {
+    if (window.omniBridge && window.omniBridge.isAvailable) {
+      return window.omniBridge.patchAccount(id, patch);
+    }
+    const r = await fetch(`/api/omni/accounts/${encodeURIComponent(id)}/patch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    return r.json();
+  }
+
+  async function apiDeleteOmniAccount(id) {
+    if (window.omniBridge && window.omniBridge.isAvailable) {
+      return window.omniBridge.deleteAccount(id);
+    }
+    const r = await fetch(`/api/omni/accounts/${encodeURIComponent(id)}/delete`, { method: "POST" });
+    return r.json();
+  }
+
+  function renderOmniAccounts(accounts, errorMsg = "") {
+    const body = $("omniAccountsBody");
+    const btnLabel = $("accBtnLabel");
+    if (btnLabel) btnLabel.textContent = accounts.length ? `Akun (${accounts.length})` : "Akun";
+    const navDot = $("sdNavAccDot");
+    if (navDot) navDot.className = `sd-nav-dot ${accounts.length ? "on" : ""}`;
+    if (!body) return;
+    body.innerHTML = "";
+    if (errorMsg) {
+      const e = document.createElement("div");
+      e.className = "omni-empty";
+      e.textContent = `Gagal memuat akun dari gemini-omni: ${errorMsg}`;
+      body.appendChild(e);
+      return;
+    }
+    if (!accounts.length) {
+      const e = document.createElement("div");
+      e.className = "omni-empty";
+      e.textContent = "Belum ada akun Google tersinkron. Klik \"+ Login Google (Tanpa Ekstensi)\" di atas (di aplikasi Electron Gemini Swarm) untuk langsung menambahkan akun & mengaktifkan kuota Web2API.";
+      body.appendChild(e);
+      return;
+    }
+    for (const acc of accounts) {
+      const card = document.createElement("div");
+      card.className = "omni-card";
+      const hLim = Number(acc.soft_limit_hourly || 0);
+      const dLim = Number(acc.soft_limit_daily || 0);
+      const r1h = Number(acc.requests_1h || 0);
+      const r24h = Number(acc.requests_24h || 0);
+      const hPct = hLim > 0 ? Math.min(100, Math.round((r1h / hLim) * 100)) : 0;
+      const dPct = dLim > 0 ? Math.min(100, Math.round((r24h / dLim) * 100)) : 0;
+      const stRaw = !acc.enabled ? "disabled" : (acc.status || "active");
+      const stCls = stRaw === "active" ? "st-active" : stRaw === "cooldown" ? "st-cooldown" : "st-disabled";
+      const cdText = acc.cooldown_remaining_secs > 0 ? ` · cooldown ${acc.cooldown_remaining_secs}s` : "";
+
+      const head = document.createElement("div");
+      head.className = "omni-card-head";
+      head.innerHTML = `
+        <div class="omni-avatar">${(acc.initials || "G").slice(0, 2)}</div>
+        <div class="omni-meta">
+          <div class="omni-name"></div>
+          <div class="omni-sub"></div>
+        </div>
+      `;
+      const nameEl = head.querySelector(".omni-name");
+      nameEl.textContent = acc.label || acc.id;
+      const tierBadge = document.createElement("span");
+      tierBadge.className = "omni-badge";
+      tierBadge.textContent = acc.tier || "free";
+      const stBadge = document.createElement("span");
+      stBadge.className = `omni-badge ${stCls}`;
+      stBadge.textContent = stRaw;
+      nameEl.append(tierBadge, stBadge);
+      head.querySelector(".omni-sub").textContent = `models: ${acc.available_models_count || 0} · 429: ${acc.consecutive_429 || 0}${cdText}`;
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "pill-btn";
+      toggleBtn.textContent = acc.enabled ? "Nonaktifkan" : "Aktifkan";
+      toggleBtn.addEventListener("click", async () => {
+        const res = await apiPatchOmniAccount(acc.id, { enabled: !acc.enabled });
+        showToast(res.ok ? `Akun ${acc.label} diperbarui` : "Gagal mengubah status akun");
+        loadOmniAccounts();
+      });
+      head.appendChild(toggleBtn);
+
+      const bars = document.createElement("div");
+      bars.className = "omni-bars";
+      bars.innerHTML = `
+        <div class="omni-bar-box">
+          <div class="omni-bar-label"><span>Usage 1 Jam</span><span>${r1h} / ${hLim > 0 ? hLim : "∞"}</span></div>
+          <div class="omni-bar-track"><div class="omni-bar-fill ${_barClass(hPct)}" style="width:${hLim > 0 ? hPct : 0}%"></div></div>
+        </div>
+        <div class="omni-bar-box">
+          <div class="omni-bar-label"><span>Usage 24 Jam</span><span>${r24h} / ${dLim > 0 ? dLim : "∞"}</span></div>
+          <div class="omni-bar-track"><div class="omni-bar-fill ${_barClass(dPct)}" style="width:${dLim > 0 ? dLim : 0}%"></div></div>
+        </div>
+      `;
+
+      const limits = document.createElement("div");
+      limits.className = "omni-limits";
+      limits.innerHTML = `
+        <label>Limit/jam <input type="number" min="0" value="${hLim}" class="inp-hl" /></label>
+        <label>Limit/hari <input type="number" min="0" value="${dLim}" class="inp-dl" /></label>
+      `;
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "pill-btn";
+      saveBtn.textContent = "Simpan Limit";
+      saveBtn.addEventListener("click", async () => {
+        const sh = Number(limits.querySelector(".inp-hl").value || 0);
+        const sd = Number(limits.querySelector(".inp-dl").value || 0);
+        const res = await apiPatchOmniAccount(acc.id, { soft_limit_hourly: sh, soft_limit_daily: sd });
+        showToast(res.ok ? `Limit ${acc.label} disimpan` : "Gagal menyimpan limit");
+        loadOmniAccounts();
+      });
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "omni-danger-btn";
+      delBtn.textContent = "Hapus";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm(`Hapus akun "${acc.label}" dari pool Web2API?`)) return;
+        const res = await apiDeleteOmniAccount(acc.id);
+        showToast(res.ok ? `Akun ${acc.label} dihapus` : "Gagal menghapus akun");
+        loadOmniAccounts();
+      });
+      limits.append(saveBtn, delBtn);
+
+      card.append(head, bars, limits);
+      body.appendChild(card);
+    }
+  }
+
+  async function openWorkerSession(workerName) {
+    if (!state.activeId) return;
+    $("sessionTitle").textContent = `Chat AI · ${workerName}`;
+    $("sessionMeta").textContent = "loading...";
+    $("sessionBody").innerHTML = `<div class="omni-empty">Memuat transkrip percakapan...</div>`;
+    $("sessionModal").classList.add("open");
+    try {
+      const res = await fetch(
+        `/api/swarms/${encodeURIComponent(state.activeId)}/workers/${encodeURIComponent(workerName)}/session`
+      );
+      const data = await res.json();
+      const body = $("sessionBody");
+      body.innerHTML = "";
+      const msgs = data.messages || [];
+      const meta = data.meta || {};
+      $("sessionMeta").textContent = meta.model
+        ? `${meta.engine || "web2api"} · ${meta.model}`
+        : (data.exists ? `${msgs.length} pesan` : "tidak ada sesi Web2API");
+      if (!data.exists || !msgs.length) {
+        const emp = document.createElement("div");
+        emp.className = "omni-empty";
+        emp.textContent = "Belum ada transkrip sesi Web2API untuk worker ini. Untuk worker mode Tugas (UIA), klik \"Buka Jendela Gemini\" di titlebar.";
+        body.appendChild(emp);
+        return;
+      }
+      for (const m of msgs) {
+        const role = m.role || "assistant";
+        const box = document.createElement("div");
+        box.className = `sess-msg role-${role}`;
+        const label = document.createElement("div");
+        label.className = "sess-role";
+        label.textContent = role === "tool" ? `tool · ${m.name || "call"}` : role;
+        const txt = document.createElement("div");
+        let content = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
+        if (m.tool_calls && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+          const tcText = m.tool_calls.map((tc) => `→ ${tc.function?.name}(${tc.function?.arguments || "{}"})`).join("\n");
+          content = content ? `${content}\n\n${tcText}` : tcText;
+        }
+        txt.textContent = content || "(kosong)";
+        box.append(label, txt);
+        body.appendChild(box);
+      }
+      body.scrollTop = body.scrollHeight;
+    } catch (err) {
+      $("sessionBody").innerHTML = `<div class="omni-empty">Gagal memuat transkrip: ${err}</div>`;
+    }
+  }
+  window.openWorkerSession = openWorkerSession;
+  $("btnCloseSession").addEventListener("click", () => $("sessionModal").classList.remove("open"));
+  $("sessionModal").addEventListener("click", (e) => {
+    if (e.target === $("sessionModal")) $("sessionModal").classList.remove("open");
+  });
+
+  async function loadOmniAccounts() {
+    try {
+      const data = await apiListOmniAccounts();
+      renderOmniAccounts(data.accounts || [], data.ok ? "" : (data.error || "offline"));
+    } catch (err) {
+      renderOmniAccounts([], String(err));
+    }
+  }
+
+  function selectSettingsTab(tabName) {
+    const titles = { accounts: "Akun & Kuota", services: "Layanan & Bridge", workers: "Worker & Limit" };
+    document.querySelectorAll(".sd-nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.sdTab === tabName));
+    document.querySelectorAll(".sd-pane").forEach((p) => p.classList.toggle("active", p.dataset.sdPane === tabName));
+    const t = $("sdPaneTitle");
+    if (t) t.textContent = titles[tabName] || "Pengaturan";
+  }
+  document.querySelectorAll(".sd-nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectSettingsTab(btn.dataset.sdTab);
+      if (btn.dataset.sdTab === "accounts") loadOmniAccounts();
+      else refreshServicesPanel();
+    });
+  });
+  document.querySelectorAll(".sd-seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".sd-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      $("selDefaultMode").value = btn.dataset.mode;
+      if ($("sdAcEngine")) $("sdAcEngine").textContent = btn.dataset.mode;
+    });
+  });
+
+  $("btnAccounts").addEventListener("click", () => {
+    selectSettingsTab("accounts");
+    $("settingsModal").classList.add("open");
+    refreshGatewayStatus(false);
+    loadOmniAccounts();
+  });
+  const _btnCloseAcc = $("btnCloseAccounts");
+  if (_btnCloseAcc) _btnCloseAcc.addEventListener("click", () => $("settingsModal").classList.remove("open"));
+  $("btnGateway").addEventListener("click", () => {
+    selectSettingsTab("accounts");
+    $("settingsModal").classList.add("open");
+    refreshGatewayStatus(true);
+    loadOmniAccounts();
+  });
+  $("btnOmniRefresh").addEventListener("click", () => {
+    refreshGatewayStatus(false);
+    loadOmniAccounts();
+  });
+  $("btnOmniAdmin").addEventListener("click", () => {
+    if (window.omniBridge && window.omniBridge.isAvailable) window.omniBridge.openAdmin();
+    else window.open("http://127.0.0.1:8768/", "_blank");
+  });
+  $("btnOmniLogin").addEventListener("click", async () => {
+    if (!window.omniBridge || !window.omniBridge.isAvailable) {
+      showToast("Buka aplikasi Electron Gemini-Swarm-Board.exe untuk Login Google otomatis tanpa ekstensi");
+      return;
+    }
+    const label = ($("omniNewLabel").value || "").trim();
+    showToast("Membuka jendela Login Google — selesai login akan otomatis tersinkron...");
+    const res = await window.omniBridge.loginGoogle({ label });
+    if (res && res.ok) {
+      $("omniNewLabel").value = "";
+      showToast(`Akun tersinkron ke Web2API (${res.cookieCount || 0} cookies)!`);
+      refreshGatewayStatus(false);
+      loadOmniAccounts();
+    } else {
+      showToast(res?.error || "Login dibatalkan atau gagal sinkron");
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      $("accountsModal").classList.remove("open");
+      $("settingsModal").classList.remove("open");
+      $("sessionModal").classList.remove("open");
+    }
+  });
+
+  let _lastMcpUrl = "";
+  let _omniOnline = false;
+  let _bridgeOnline = false;
+
+  async function refreshServicesPanel() {
+    try {
+      const res = await fetch("/api/services/status");
+      const data = await res.json();
+      const gw = data.gemini_omni || {};
+      const br = data.agy_bridge || {};
+      const st = data.settings || {};
+
+      _omniOnline = Boolean(gw.online);
+      $("setOmniDot").className = `set-svc-dot ${_omniOnline ? "on" : ""}`;
+      $("setOmniSub").textContent = _omniOnline
+        ? `${gw.url} · ${gw.account_tier || "online"} · ${(gw.models || []).length} model`
+        : `${gw.url || "http://127.0.0.1:8081"} · offline`;
+      $("btnSetOmniToggle").textContent = _omniOnline ? "Stop" : "Start";
+
+      _bridgeOnline = Boolean(br.online);
+      _lastMcpUrl = br.mcp_url || "";
+      $("setBridgeDot").className = `set-svc-dot ${_bridgeOnline ? "on" : ""}`;
+      $("setBridgeSub").textContent = _bridgeOnline
+        ? (_lastMcpUrl || `Port ${br.port} · online`)
+        : `Port ${br.port || 8085} · offline`;
+      $("btnSetBridgeToggle").textContent = _bridgeOnline ? "Stop" : "Start";
+      $("btnCopyMcpUrl").style.display = _lastMcpUrl ? "inline-flex" : "none";
+
+      $("chkAutoOmni").checked = Boolean(st.auto_start_omni);
+      $("chkAutoBridge").checked = Boolean(st.auto_start_bridge);
+      $("chkAutoGhost").checked = Boolean(st.auto_ghost);
+      const svcOn = (_omniOnline ? 1 : 0) + (_bridgeOnline ? 1 : 0);
+      if ($("sdNavSvcBadge")) $("sdNavSvcBadge").textContent = `${svcOn}/2`;
+      if ($("sdNavModeBadge")) $("sdNavModeBadge").textContent = String(Number(st.max_concurrent_workers || 2));
+      if ($("sdAcEngine")) $("sdAcEngine").textContent = st.default_worker_mode || "web2api";
+      if ($("sdAcUrl")) $("sdAcUrl").textContent = st.gateway_url || "http://127.0.0.1:8081";
+      const modeVal = st.default_worker_mode || "web2api";
+      document.querySelectorAll(".sd-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === modeVal));
+      $("selDefaultMode").value = modeVal;
+      $("inpGwUrl").value = st.gateway_url || "http://127.0.0.1:8081";
+      $("inpDefaultModel").value = st.default_model || "";
+      $("inpMaxSteps").value = Number(st.max_steps || 12);
+      $("inpStepDelay").value = st.step_delay_sec !== undefined ? Number(st.step_delay_sec) : 2;
+      $("inpMaxConc").value = Number(st.max_concurrent_workers || 2);
+    } catch {}
+  }
+
+  $("btnSettings").addEventListener("click", () => {
+    $("settingsModal").classList.add("open");
+    refreshGatewayStatus(false);
+    loadOmniAccounts();
+    refreshServicesPanel();
+  });
+  $("btnCloseSettings").addEventListener("click", () => $("settingsModal").classList.remove("open"));
+  $("settingsModal").addEventListener("click", (e) => {
+    if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open");
+  });
+  $("btnRefreshServices").addEventListener("click", refreshServicesPanel);
+  $("btnCopyMcpUrl").addEventListener("click", async () => {
+    if (!_lastMcpUrl) return;
+    try {
+      await navigator.clipboard.writeText(_lastMcpUrl);
+      showToast("URL /mcp berhasil disalin!");
+    } catch {
+      showToast(_lastMcpUrl);
+    }
+  });
+  $("btnSetOmniToggle").addEventListener("click", async () => {
+    const action = _omniOnline ? "stop" : "start";
+    showToast(action === "start" ? "Menyalakan gemini-omni..." : "Menghentikan gemini-omni...");
+    await fetch("/api/services/omni", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    setTimeout(() => { refreshServicesPanel(); refreshGatewayStatus(false); }, 1800);
+  });
+  $("btnSetBridgeToggle").addEventListener("click", async () => {
+    const action = _bridgeOnline ? "stop" : "start";
+    showToast(action === "start" ? "Menyalakan AGY Omni MCP Bridge..." : "Menghentikan MCP Bridge...");
+    await fetch("/api/services/bridge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    setTimeout(refreshServicesPanel, 2500);
+  });
+  $("btnSaveSettings").addEventListener("click", async () => {
+    const payload = {
+      auto_start_omni: $("chkAutoOmni").checked,
+      auto_start_bridge: $("chkAutoBridge").checked,
+      auto_ghost: $("chkAutoGhost").checked,
+      default_worker_mode: $("selDefaultMode").value,
+      gateway_url: ($("inpGwUrl").value || "http://127.0.0.1:8081").trim(),
+      default_model: ($("inpDefaultModel").value || "").trim(),
+      max_steps: Number($("inpMaxSteps").value || 12),
+      step_delay_sec: Math.max(0, Number($("inpStepDelay").value || 0)),
+      max_concurrent_workers: Math.max(1, Number($("inpMaxConc").value || 2)),
+    };
+    const r = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    showToast(d.ok ? "Pengaturan disimpan!" : "Gagal menyimpan pengaturan");
+    if (d.ok) refreshServicesPanel();
+  });
+
+  $("btnGateway").addEventListener("click", () => refreshGatewayStatus(true));
+  refreshGatewayStatus(false);
+  loadOmniAccounts();
   refreshGhostLabel();
 
   async function openFilePreview(filePath) {

@@ -767,6 +767,15 @@ def build_followup_prompt(swarm_id: str, name: str, message: str, seq: int) -> s
     )
 
 
+def _import_web2api_worker():
+    script_dir = str(Path(__file__).resolve().parent)
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    import web2api_worker
+
+    return web2api_worker
+
+
 def spawn_worker_chat(
     swarm_id: str,
     name: str,
@@ -775,17 +784,24 @@ def spawn_worker_chat(
     mode: str = "task",
     workspace: str = "inherit",
     repo_path: str = "",
+    model: str = "",
+    account_id: str = "",
+    max_steps: int = 12,
     dry_run: bool = False,
     capture_title_timeout: float = 18.0,
     root: Path | None = None,
 ) -> dict[str, Any]:
-    """Post brief to board and spawn a new Gemini Desktop Task/Chat session via UIA.
+    """Post brief to board and spawn a worker via Web2API headless runner or Gemini Desktop UIA.
 
-    When dry_run is False, snapshots sidebar chat titles before & after sending so
-    the new auto-generated chat_title is saved into members.json for future follow-ups.
+    Supported modes:
+    - 'web2api'    : headless HTTP `/v1/chat/completions` + local tool-calling loop
+    - 'omni_agent' : headless HTTP `/v1/agent/run` powered by gemini-omni daemon
+    - 'task'/'chat': Gemini Desktop Windows UIA (legacy/hybrid fallback)
+
     If workspace == 'worktree' and repo_path is given, creates an isolated git worktree.
     """
     nm = _validate_member_name(name)
+    norm_mode = (mode or "task").strip().lower()
     sdir = get_swarm_dir(swarm_id, root=root)
     if not (sdir / "swarm.json").exists():
         raise FileNotFoundError(f"Swarm '{swarm_id}' not found")
@@ -813,11 +829,113 @@ def spawn_worker_chat(
     brief_seq = posted["entry"]["seq"]
     prompt = build_worker_brief(swarm_id, nm, role, effective_brief, brief_seq)
 
+    # Headless Web2API / omni_agent path (0 UI scan, 0 clipboard, true parallel)
+    if norm_mode in ("web2api", "omni_agent"):
+        ws_root = wt_info["worktree"] if wt_info else (repo_path or "")
+        w2a_res: dict[str, Any]
+        spawned_ok = False
+        if not dry_run:
+            # Responsible concurrency guard (configurable via gemini-desktop-swarm-settings.json)
+            max_conc = 2
+            try:
+                cfg_path = Path.home() / ".gemini" / "antigravity" / "scratch" / "gemini-desktop-swarm-settings.json"
+                if cfg_path.is_file():
+                    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+                    max_conc = max(1, int(cfg.get("max_concurrent_workers", 2)))
+            except Exception:
+                max_conc = 2
+            active_w2a = sum(
+                1
+                for mname, mdata in _read_json(sdir / "members.json", {}).items()
+                if mname != nm
+                and (mdata.get("engine") or mdata.get("mode")) in ("web2api", "omni_agent")
+                and mdata.get("status") == "working"
+                and mdata.get("worker_pid")
+            )
+            if active_w2a >= max_conc:
+                return {
+                    "ok": False,
+                    "swarm_id": swarm_id,
+                    "worker": nm,
+                    "mode": norm_mode,
+                    "error": f"Concurrency limit tercapai ({active_w2a}/{max_conc} worker Web2API aktif). Tunggu selesai atau naikkan max_concurrent_workers di Pengaturan.",
+                    "rate_limited": True,
+                }
+        if dry_run:
+            w2a_res = {
+                "ok": True,
+                "dry_run": True,
+                "engine": norm_mode,
+                "model": model or None,
+                "workspace_root": ws_root or None,
+            }
+            spawned_ok = True
+        else:
+            try:
+                w2a = _import_web2api_worker()
+                w2a_res = w2a.spawn_background_worker(
+                    swarm_id=swarm_id,
+                    name=nm,
+                    role=role,
+                    prompt=effective_brief,
+                    action="run",
+                    engine=norm_mode,
+                    model=model,
+                    account_id=account_id,
+                    workspace_root=ws_root,
+                    max_steps=max_steps,
+                    root=root,
+                )
+                spawned_ok = bool(w2a_res.get("ok"))
+            except Exception as exc:
+                w2a_res = {"ok": False, "error": str(exc)}
+                spawned_ok = False
+
+        with _swarm_lock(sdir):
+            members = _read_json(sdir / "members.json", {})
+            if nm in members:
+                members[nm]["status"] = "working" if spawned_ok else "pending_manual_spawn"
+                members[nm]["mode"] = norm_mode
+                members[nm]["engine"] = norm_mode
+                if model:
+                    members[nm]["model"] = model
+                if account_id:
+                    members[nm]["account_id"] = account_id
+                if w2a_res.get("pid"):
+                    members[nm]["worker_pid"] = w2a_res["pid"]
+                if w2a_res.get("log_file"):
+                    members[nm]["log_file"] = w2a_res["log_file"]
+                if wt_info:
+                    members[nm]["worktree"] = wt_info["worktree"]
+                    members[nm]["branch"] = wt_info["branch"]
+                members[nm]["updated_at"] = _now_iso()
+                _atomic_write_json(sdir / "members.json", members)
+
+        return {
+            "ok": True,
+            "swarm_id": swarm_id,
+            "worker": nm,
+            "role": role,
+            "mode": norm_mode,
+            "engine": norm_mode,
+            "model": model or None,
+            "brief_seq": brief_seq,
+            "chat_title": None,
+            "worktree": wt_info["worktree"] if wt_info else None,
+            "branch": wt_info["branch"] if wt_info else None,
+            "spawned_headless": spawned_ok,
+            "spawned_in_desktop": False,
+            "worker_pid": w2a_res.get("pid"),
+            "log_file": w2a_res.get("log_file"),
+            "web2api_result": w2a_res,
+            "worker_prompt": effective_brief if dry_run else None,
+        }
+
     captured_title: str | None = None
     try:
         gd = _import_gemini_desktop()
         before_titles = _safe_list_chat_titles(gd, timeout=3.0) if not dry_run else []
-        ui_res = gd.new_chat(prompt=prompt, mode=mode, send=True, dry_run=dry_run)
+        ui_res = gd.new_chat(prompt=prompt, mode=norm_mode, send=True, dry_run=dry_run)
         spawned_ok = bool(ui_res.get("ok"))
 
         if spawned_ok and not dry_run and capture_title_timeout > 0:
@@ -837,7 +955,8 @@ def spawn_worker_chat(
         members = _read_json(sdir / "members.json", {})
         if nm in members:
             members[nm]["status"] = "waiting" if spawned_ok else "pending_manual_spawn"
-            members[nm]["mode"] = mode
+            members[nm]["mode"] = norm_mode
+            members[nm]["engine"] = "uia"
             if captured_title:
                 members[nm]["chat_title"] = captured_title
             if wt_info:
@@ -851,15 +970,46 @@ def spawn_worker_chat(
         "swarm_id": swarm_id,
         "worker": nm,
         "role": role,
-        "mode": mode,
+        "mode": norm_mode,
+        "engine": "uia",
         "brief_seq": brief_seq,
         "chat_title": captured_title,
         "worktree": wt_info["worktree"] if wt_info else None,
         "branch": wt_info["branch"] if wt_info else None,
+        "spawned_headless": False,
         "spawned_in_desktop": spawned_ok,
         "desktop_result": ui_res,
         "worker_prompt": prompt if not spawned_ok or dry_run else None,
     }
+
+
+def stop_worker(
+    swarm_id: str,
+    name: str,
+    root: Path | None = None,
+) -> dict[str, Any]:
+    """Terminate a running headless Web2API worker process by its recorded PID."""
+    nm = _validate_member_name(name)
+    sdir = get_swarm_dir(swarm_id, root=root)
+    if not (sdir / "swarm.json").exists():
+        raise FileNotFoundError(f"Swarm '{swarm_id}' not found")
+    st = get_status(swarm_id, root=root)
+    member = st["members"].get(nm)
+    if not member:
+        raise LookupError(f"Worker '{nm}' not found in swarm '{swarm_id}'")
+    pid = int(member.get("worker_pid") or 0)
+    if pid <= 0:
+        return {"ok": False, "swarm_id": swarm_id, "worker": nm, "error": "No worker_pid recorded"}
+    w2a = _import_web2api_worker()
+    kill_res = w2a.stop_background_worker(pid)
+    with _swarm_lock(sdir):
+        members = _read_json(sdir / "members.json", {})
+        if nm in members:
+            members[nm]["status"] = "stopped"
+            members[nm]["worker_pid"] = None
+            members[nm]["updated_at"] = _now_iso()
+            _atomic_write_json(sdir / "members.json", members)
+    return {"ok": bool(kill_res.get("ok")), "swarm_id": swarm_id, "worker": nm, "kill_result": kill_res}
 
 
 def followup_worker(
@@ -883,6 +1033,7 @@ def followup_worker(
 
     chat_title = (member.get("chat_title") or "").strip()
     role = member.get("role") or "worker"
+    worker_mode = (member.get("mode") or member.get("engine") or "task").strip().lower()
     posted = post_message(
         swarm_id,
         sender="coordinator",
@@ -893,6 +1044,49 @@ def followup_worker(
     )
     seq = posted["entry"]["seq"]
     followup_prompt = build_followup_prompt(swarm_id, nm, message, seq)
+
+    # 0. Headless Web2API / omni_agent path: continue session JSON directly
+    if worker_mode in ("web2api", "omni_agent"):
+        ws_root = (member.get("worktree") or "").strip()
+        if dry_run:
+            w2a_res: dict[str, Any] = {"ok": True, "dry_run": True, "engine": worker_mode}
+        else:
+            try:
+                w2a = _import_web2api_worker()
+                w2a_res = w2a.spawn_background_worker(
+                    swarm_id=swarm_id,
+                    name=nm,
+                    role=role,
+                    prompt=f"(Follow-up #{seq}) {message.strip()}",
+                    action="followup",
+                    engine=worker_mode,
+                    model=str(member.get("model") or ""),
+                    account_id=str(member.get("account_id") or ""),
+                    workspace_root=ws_root,
+                    root=root,
+                )
+            except Exception as exc:
+                w2a_res = {"ok": False, "error": str(exc)}
+        ok = bool(w2a_res.get("ok"))
+        with _swarm_lock(sdir):
+            members = _read_json(sdir / "members.json", {})
+            if nm in members:
+                members[nm]["status"] = "working" if ok else "blocked"
+                if w2a_res.get("pid"):
+                    members[nm]["worker_pid"] = w2a_res["pid"]
+                members[nm]["updated_at"] = _now_iso()
+                _atomic_write_json(sdir / "members.json", members)
+        return {
+            "ok": ok,
+            "swarm_id": swarm_id,
+            "worker": nm,
+            "seq": seq,
+            "engine": worker_mode,
+            "reused_session": True,
+            "reused_chat": False,
+            "worker_pid": w2a_res.get("pid"),
+            "web2api_result": w2a_res,
+        }
 
     # 1. Try reusing the existing sidebar chat first
     ui_res: dict[str, Any] = {}

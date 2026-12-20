@@ -1,11 +1,18 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
 const { spawn, spawnSync } = require("child_process");
+const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
 
 const PORT = 8765;
 const DASHBOARD_URL = `http://127.0.0.1:${PORT}`;
+const OMNI_ADMIN_URL = "http://127.0.0.1:8768";
+const OMNI_GATEWAY_URL = process.env.GEMINI_OMNI_GATEWAY_URL || "http://127.0.0.1:8081";
+const OMNI_DATA_DIR = path.join(
+  process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"),
+  "GeminiOmni"
+);
 const DASHBOARD_SCRIPT = path.join(
   os.homedir(),
   ".gemini",
@@ -15,9 +22,141 @@ const DASHBOARD_SCRIPT = path.join(
   "scripts",
   "swarm_dashboard.py"
 );
+const BRIDGE_MANAGER_SCRIPT = path.join(
+  os.homedir(),
+  ".gemini",
+  "config",
+  "skills",
+  "bridge-mcp",
+  "scripts",
+  "bridge_manager.py"
+);
+const SETTINGS_PATH = path.join(
+  os.homedir(),
+  ".gemini",
+  "antigravity",
+  "scratch",
+  "gemini-desktop-swarm-settings.json"
+);
+const OMNI_EXE = path.join(OMNI_DATA_DIR, "gemini-omni.exe");
+
+function readSettings() {
+  const defaults = {
+    auto_ghost: false,
+    auto_start_omni: true,
+    auto_start_bridge: true,
+    gateway_url: OMNI_GATEWAY_URL,
+    default_worker_mode: "web2api",
+    default_model: "",
+    max_steps: 12,
+  };
+  try {
+    if (fs.existsSync(SETTINGS_PATH)) {
+      return { ...defaults, ...JSON.parse(fs.readFileSync(SETTINGS_PATH, "utf8")) };
+    }
+  } catch {}
+  return defaults;
+}
+
+function isUrlUp(urlStr, timeoutMs = 600) {
+  return new Promise((resolve) => {
+    const req = http.get(urlStr, { timeout: timeoutMs }, (res) => {
+      res.resume();
+      resolve(res.statusCode >= 200 && res.statusCode < 500);
+    });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
+async function ensureOmniRunning() {
+  const s = readSettings();
+  if (!s.auto_start_omni) return;
+  const gwUrl = (s.gateway_url || OMNI_GATEWAY_URL).replace(/\/$/, "");
+  if (await isUrlUp(gwUrl, 600)) return;
+  if (!fs.existsSync(OMNI_EXE)) return;
+  try {
+    const p = spawn(OMNI_EXE, ["serve", "--data-dir", OMNI_DATA_DIR], {
+      windowsHide: true,
+      detached: true,
+      stdio: "ignore",
+    });
+    p.unref();
+  } catch {}
+}
+
+async function ensureAgyBridgeRunning() {
+  const s = readSettings();
+  if (!s.auto_start_bridge) return;
+  if (!fs.existsSync(BRIDGE_MANAGER_SCRIPT)) return;
+  if (await isUrlUp("http://127.0.0.1:8085/mcp", 500)) return;
+  try {
+    const p = spawn(PYTHON_GUI, [BRIDGE_MANAGER_SCRIPT, "start", "agy"], {
+      windowsHide: true,
+      detached: true,
+      stdio: "ignore",
+    });
+    p.unref();
+  } catch {}
+}
 
 let mainWindow = null;
 let ownedServer = null;
+
+function readAdminToken() {
+  try {
+    const tokenPath = path.join(OMNI_DATA_DIR, "admin-token.txt");
+    if (fs.existsSync(tokenPath)) {
+      return fs.readFileSync(tokenPath, "utf8").trim();
+    }
+  } catch {}
+  return "";
+}
+
+function httpJson(method, urlStr, bodyObj = null, extraHeaders = {}, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const payload = bodyObj !== null ? Buffer.from(JSON.stringify(bodyObj), "utf8") : null;
+    const headers = { Accept: "application/json", ...extraHeaders };
+    if (payload) {
+      headers["Content-Type"] = "application/json; charset=utf-8";
+      headers["Content-Length"] = String(payload.length);
+    }
+    const req = http.request(
+      {
+        hostname: u.hostname,
+        port: u.port,
+        path: u.pathname + u.search,
+        method,
+        headers,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          const raw = Buffer.concat(chunks).toString("utf8");
+          let data = {};
+          try {
+            data = raw ? JSON.parse(raw) : {};
+          } catch {
+            data = { raw };
+          }
+          resolve({ status: res.statusCode || 0, data });
+        });
+      }
+    );
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy(new Error("timeout"));
+    });
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
 
 function isServerUp() {
   return new Promise((resolve) => {
@@ -33,9 +172,21 @@ function isServerUp() {
   });
 }
 
+function findPythonW() {
+  try {
+    const res = spawnSync("where", ["pythonw.exe"], { encoding: "utf8", windowsHide: true });
+    if (res.status === 0 && res.stdout) {
+      const first = res.stdout.trim().split(/\r?\n/)[0];
+      if (first && fs.existsSync(first)) return first;
+    }
+  } catch {}
+  return "pythonw";
+}
+const PYTHON_GUI = findPythonW();
+
 async function ensureBackendRunning() {
   if (await isServerUp()) return;
-  ownedServer = spawn("python", [DASHBOARD_SCRIPT, "--port", String(PORT)], {
+  ownedServer = spawn(PYTHON_GUI, [DASHBOARD_SCRIPT, "--port", String(PORT)], {
     windowsHide: true,
     stdio: "ignore",
   });
@@ -75,6 +226,135 @@ function createWindow() {
   });
 }
 
+async function extractAndSyncCookies(loginWin, label, accountId) {
+  const token = readAdminToken();
+  if (!token) {
+    return { ok: false, error: "admin-token.txt tidak ditemukan di %LOCALAPPDATA%\\GeminiOmni" };
+  }
+  const ses = loginWin.webContents.session;
+  const googleCookies = await ses.cookies.get({ domain: "google.com" });
+  const cookieList = googleCookies.filter((c) => c.name && c.value);
+  const cookieMap = new Map();
+  for (const c of cookieList) {
+    cookieMap.set(c.name, c.value);
+  }
+  const cookieStr = Array.from(cookieMap.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
+  const sapisid = cookieMap.get("SAPISID") || cookieMap.get("__Secure-3PAPISID") || null;
+  const hasSession =
+    cookieMap.has("__Secure-1PSID") || cookieMap.has("__Secure-3PSID") || cookieMap.has("SID");
+
+  if (!hasSession) {
+    return { ok: false, error: "Belum login ke Google (cookie sesi belum ditemukan)." };
+  }
+
+  let xsrfToken = null;
+  let geminiBl = null;
+  try {
+    const pageMeta = await loginWin.webContents.executeJavaScript(`
+      (() => {
+        const wiz = window.WIZ_global_data || {};
+        const html = document.documentElement ? document.documentElement.innerHTML : "";
+        const pick = (k) => {
+          const m = html.match(new RegExp('"' + k + '":"([^"]+)"'));
+          return m ? m[1] : null;
+        };
+        return {
+          xsrfToken: wiz.SNlM0e || pick("SNlM0e"),
+          geminiBl: wiz.cfb2h || pick("cfb2h")
+        };
+      })()
+    `);
+    xsrfToken = pageMeta?.xsrfToken || null;
+    geminiBl = pageMeta?.geminiBl || null;
+  } catch {}
+
+  const body = {
+    cookie: cookieStr,
+    sapisid,
+    xsrf_token: xsrfToken,
+    gemini_bl: geminiBl,
+    mode: accountId ? "upsert" : "add",
+  };
+  if (accountId) body.account_id = accountId;
+  if (label && !accountId) body.label = label;
+
+  const resp = await httpJson(
+    "POST",
+    `${OMNI_ADMIN_URL}/api/gateway/cookies`,
+    body,
+    { "X-Admin-Token": token },
+    8000
+  );
+  if (resp.status >= 200 && resp.status < 300) {
+    return { ok: true, result: resp.data, cookieCount: cookieList.length, hasXsrf: Boolean(xsrfToken) };
+  }
+  return { ok: false, status: resp.status, error: resp.data?.error || JSON.stringify(resp.data) };
+}
+
+function openGoogleLoginWindow({ label = "", accountId = "" } = {}) {
+  return new Promise((resolve) => {
+    const slot = accountId || `slot-${Date.now()}`;
+    const ses = session.fromPartition(`persist:gemini-omni-${slot}`);
+    const loginWin = new BrowserWindow({
+      width: 520,
+      height: 700,
+      parent: mainWindow || undefined,
+      modal: false,
+      title: `Login Akun Google${label ? " — " + label : ""} (Auto-Sync Web2API)`,
+      icon: path.join(__dirname, "icon.ico"),
+      autoHideMenuBar: true,
+      webPreferences: {
+        session: ses,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    let settled = false;
+    let pollTimer = null;
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      resolve(res);
+    };
+
+    loginWin.loadURL("https://gemini.google.com/app");
+
+    // Auto-sync once user lands on gemini.google.com/app with valid session cookies & SNlM0e
+    pollTimer = setInterval(async () => {
+      if (loginWin.isDestroyed()) return;
+      try {
+        const curUrl = loginWin.webContents.getURL();
+        if (!curUrl.startsWith("https://gemini.google.com/")) return;
+        const cookies = await ses.cookies.get({ domain: "google.com" });
+        const names = new Set(cookies.map((c) => c.name));
+        if (!names.has("__Secure-1PSID") && !names.has("__Secure-3PSID")) return;
+        const res = await extractAndSyncCookies(loginWin, label, accountId);
+        if (res.ok && res.hasXsrf) {
+          finish(res);
+          setTimeout(() => {
+            if (!loginWin.isDestroyed()) loginWin.close();
+          }, 600);
+        }
+      } catch {}
+    }, 2500);
+
+    loginWin.on("close", async () => {
+      if (!settled) {
+        try {
+          const res = await extractAndSyncCookies(loginWin, label, accountId);
+          finish(res);
+        } catch (err) {
+          finish({ ok: false, error: String(err) });
+        }
+      }
+    });
+  });
+}
+
 ipcMain.handle("win:close", () => {
   if (mainWindow) mainWindow.close();
 });
@@ -87,21 +367,86 @@ ipcMain.handle("win:toggle-maximize", () => {
   else mainWindow.maximize();
 });
 
+ipcMain.handle("omni:login-google", async (_evt, opts) => {
+  return openGoogleLoginWindow(opts || {});
+});
+ipcMain.handle("omni:gateway-status", async () => {
+  try {
+    const resp = await httpJson("GET", `${OMNI_GATEWAY_URL}/`, null, {}, 3000);
+    return { ok: resp.status >= 200 && resp.status < 300, online: resp.status >= 200 && resp.status < 300, ...resp.data };
+  } catch (err) {
+    return { ok: false, online: false, error: String(err) };
+  }
+});
+ipcMain.handle("omni:list-accounts", async () => {
+  const token = readAdminToken();
+  if (!token) return { ok: false, error: "admin-token.txt missing", accounts: [] };
+  try {
+    const resp = await httpJson("GET", `${OMNI_ADMIN_URL}/api/accounts`, null, { "X-Admin-Token": token }, 4000);
+    if (resp.status >= 200 && resp.status < 300) {
+      return { ok: true, accounts: resp.data.accounts || resp.data || [] };
+    }
+    return { ok: false, status: resp.status, error: resp.data?.error || "failed", accounts: [] };
+  } catch (err) {
+    return { ok: false, error: String(err), accounts: [] };
+  }
+});
+ipcMain.handle("omni:patch-account", async (_evt, { id, patch }) => {
+  const token = readAdminToken();
+  if (!token) return { ok: false, error: "admin-token.txt missing" };
+  try {
+    const resp = await httpJson(
+      "PATCH",
+      `${OMNI_ADMIN_URL}/api/accounts/${encodeURIComponent(id)}`,
+      patch,
+      { "X-Admin-Token": token },
+      4000
+    );
+    return { ok: resp.status >= 200 && resp.status < 300, status: resp.status, data: resp.data };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+});
+ipcMain.handle("omni:delete-account", async (_evt, { id }) => {
+  const token = readAdminToken();
+  if (!token) return { ok: false, error: "admin-token.txt missing" };
+  try {
+    const resp = await httpJson(
+      "DELETE",
+      `${OMNI_ADMIN_URL}/api/accounts/${encodeURIComponent(id)}`,
+      null,
+      { "X-Admin-Token": token },
+      4000
+    );
+    return { ok: resp.status >= 200 && resp.status < 300, status: resp.status, data: resp.data };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+});
+ipcMain.handle("omni:open-admin", () => {
+  shell.openExternal(OMNI_ADMIN_URL);
+  return { ok: true };
+});
+
 function setGeminiGhost(state) {
   try {
     const args = ["-m", "cli_anything.gemini_desktop.gemini_desktop_cli", "ghost", state];
     if (state === "off") {
-      spawnSync("python", args, { windowsHide: true, timeout: 3000, stdio: "ignore" });
+      spawnSync(PYTHON_GUI, args, { windowsHide: true, timeout: 3000, stdio: "ignore" });
     } else {
-      spawn("python", args, { windowsHide: true, stdio: "ignore" });
+      spawn(PYTHON_GUI, args, { windowsHide: true, stdio: "ignore" });
     }
   } catch {}
 }
 
 app.whenReady().then(async () => {
   await ensureBackendRunning();
-  setGeminiGhost("on");
   createWindow();
+  const s = readSettings();
+  if (s.auto_ghost) setGeminiGhost("on");
+  // Launch bundled services in background so UI opens instantly
+  ensureOmniRunning();
+  ensureAgyBridgeRunning();
 });
 
 app.on("window-all-closed", () => {

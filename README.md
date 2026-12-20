@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="https://www.gstatic.com/images/branding/productlogos/gemini_2026/v1/web-96dp/logo_gemini_2026_color_2x_web_96dp.png" alt="Gemini Logo" width="110" />
+  <img src="./docs/icon.png" alt="Gemini Swarm Board Icon" width="112" />
   <h1>Gemini Swarm Board Harness</h1>
   <p>
-    <strong>Harness multi-agent <code>/swarm</code> 100% murni untuk Google Gemini Desktop (mode <code>Tugas</code>) — dilengkapi CLI Windows UIA (<code>CLI-Anything</code>), papan pesan bersama, Ghost Mode, Live Dashboard bergaya macOS, dan Electron <code>.exe</code>.</strong>
+    <strong>Harness multi-agent <code>/swarm</code> hybrid (Headless Web2API <code>gemini-omni</code> + Google Gemini Desktop mode <code>Tugas</code>) — dilengkapi bundled <code>bridge-mcp-agy</code>, Login Google tanpa ekstensi, Pengaturan split-pane macOS, rate-limiting guardrails, transkrip chat AI, dan Electron <code>.exe</code> bebas kedipan terminal.</strong>
   </p>
   <p>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Platform Windows 10/11" />
@@ -43,11 +43,14 @@ git clone https://github.com/iqsanazhr/bridge-mcp-agy.git "$env:USERPROFILE\.gem
 
 ## ✨ Features
 
-- **100% Gemini Desktop Mode `Tugas`**: Spawn & koordinasikan multi-agent tanpa `agy` CLI, tanpa `gemini` CLI, dan tanpa API key tambahan.
-- **`cli-anything-gemini-desktop` (Windows UIA CLI `--json`)**: Kontrol semantik berbasis `--force-renderer-accessibility` + `TogglePattern` untuk `Obrolan`/`Tugas`, deteksi versi `app-*` dinamis, dan **Ghost Mode** (`alpha=1`, klik tembus, `HWND_BOTTOM`).
-- **Shared Swarm Board (`swarm_board.py`)**: Papan pesan append-only (`board.jsonl`), `#seq`, `@mention`, tag `[done]` / `[blocker]`, exclusive lock Windows (`msvcrt.locking`), live task checklist (`agy_swarm_task`), auto-capture `chat_title` + `agy_swarm_followup`, archive/delete room, dan opsi isolasi **`git worktree`** untuk author paralel.
-- **Live Dashboard Bergaya macOS (`127.0.0.1:8765`)**: Single-file SPA + Server-Sent Events (SSE), Light/Dark Mode, 5 avatar 3D Apple-style, Lucide SVG, modal preview **`git diff` / isi file**, serta tombol **`+ Room Baru`** yang otomatis membuka sesi Coordinator di Gemini Desktop.
-- **Electron `.exe` Frameless macOS**: Bungkus dashboard menjadi aplikasi desktop portable (`Gemini-Swarm-Board.exe`) dengan lampu **Merah / Kuning / Hijau** native dan *drag titlebar*.
+- **Bundled All-in-One (`Swarm Board` + `gemini-omni` Web2API + `bridge-mcp-agy`)**: Buka `Gemini-Swarm-Board.exe` sekali — otomatis menyalakan Swarm Board (`:8765`), Gateway Web2API (`:8081`), dan `AGY Omni MCP Bridge` (`:8085`) secara senyap menggunakan **`pythonw.exe`** (0 kedipan terminal Windows).
+- **Headless Web2API Worker (`web2api_worker.py`)**: Spawn & follow-up worker paralel murni lewat HTTP (`/v1/chat/completions` & `/v1/agent/run`) tanpa UI scan atau clipboard hijack, lengkap dengan sesi persisten (`sessions/<name>.json`), tool-calling loop lokal, dan **Live Worker Chat Transcript Viewer** (klik kartu worker di `MEMBERS`).
+- **Rate-Limiting Guardrails**: Jeda antar step (`step_delay_sec`, default `2s`), batas worker paralel (`max_concurrent_workers`, default `2`), dan stop aman saat HTTP `429` tanpa retry agresif.
+- **Unified macOS Settings Split-Pane (Light & Dark)**: Satu pintu bergaya macOS/Spacedive untuk **Akun & Kuota** (Login Google bawaan Electron tanpa ekstensi browser, soft limit per jam/hari, progress bar usage, aktifkan/hapus akun), **Layanan & Bridge** (Start/Stop + Salin `/mcp` + Apple pill switches auto-start), dan **Worker & Limit** (segmented control mode worker).
+- **Optimistic Composer UI**: Teks input langsung bersih seketika saat dikirim dengan spinner loading `650ms` (otomatis mengembalikan draft jika gagal).
+- **Mode Hybrid UIA Fallback (`cli-anything-gemini-desktop`)**: Tetap mendukung kontrol semantik Gemini Desktop (`--force-renderer-accessibility`, `TogglePattern`, **Ghost Mode**).
+- **Shared Swarm Board (`swarm_board.py`)**: Papan pesan append-only (`board.jsonl`), `#seq`, `@mention`, tag `[done]` / `[blocker]`, exclusive lock Windows (`msvcrt.locking`), live task checklist (`agy_swarm_task`), auto-capture `chat_title` + `agy_swarm_followup`, archive/delete room, dan isolasi **`git worktree`**.
+- **Electron `.exe` Frameless macOS (`Liquid Light` Icon)**: Icon multi-size squircle `16–256px` bergaya Gemini Liquid Glass dengan lampu **Merah / Kuning / Hijau** native.
 
 ---
 
@@ -129,7 +132,12 @@ gemini-swarm-board/
 │   ├── swarm_board.py
 │   ├── swarm_dashboard.py
 │   ├── swarm_dashboard_ui.py
+│   ├── web2api_worker.py
 │   └── assets/avatars/*.png
+├── docs/
+│   ├── icon.png
+│   ├── preview.png
+│   └── characters.png
 ├── electron-app/
 │   ├── package.json
 │   ├── main.js

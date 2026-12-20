@@ -10,10 +10,13 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import os
 import socket
 import sys
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -47,6 +50,116 @@ AVATAR_DIR = SCRIPT_DIR / "assets" / "avatars"
 ALLOWED_AVATARS = frozenset(
     {"coordinator.png", "writer.png", "verifier.png", "researcher.png", "blocked.png"}
 )
+SETTINGS_FILE = Path.home() / ".gemini" / "antigravity" / "scratch" / "gemini-desktop-swarm-settings.json"
+ACTIVE_SESSIONS_FILE = SCRIPT_DIR / "active_sessions.json"
+BRIDGE_MANAGER_FILE = SCRIPT_DIR / "bridge_manager.py"
+
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "auto_ghost": False,
+    "auto_start_omni": True,
+    "auto_start_bridge": True,
+    "gateway_url": "http://127.0.0.1:8081",
+    "default_worker_mode": "web2api",
+    "default_model": "",
+    "max_steps": 12,
+    "step_delay_sec": 2.0,
+    "max_concurrent_workers": 2,
+}
+
+
+def _read_settings() -> dict[str, Any]:
+    out = dict(DEFAULT_SETTINGS)
+    if SETTINGS_FILE.is_file():
+        try:
+            loaded = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                out.update(loaded)
+        except Exception:
+            pass
+    return out
+
+
+def _save_settings(patch: dict[str, Any]) -> dict[str, Any]:
+    cur = _read_settings()
+    for k in DEFAULT_SETTINGS:
+        if k in patch:
+            cur[k] = patch[k]
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS_FILE.write_text(json.dumps(cur, indent=2, ensure_ascii=False), encoding="utf-8")
+    return cur
+
+
+def _port_open(port: int, host: str = "127.0.0.1", timeout: float = 0.25) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(timeout)
+        try:
+            s.connect((host, int(port)))
+            return True
+        except OSError:
+            return False
+
+
+def _get_services_status() -> dict[str, Any]:
+    import web2api_worker
+
+    s = _read_settings()
+    gw = web2api_worker.check_gateway_health(base_url=str(s.get("gateway_url") or ""))
+    bridge_session: dict[str, Any] = {}
+    if ACTIVE_SESSIONS_FILE.is_file():
+        try:
+            data = json.loads(ACTIVE_SESSIONS_FILE.read_text(encoding="utf-8"))
+            bridge_session = data.get("agy") or {}
+        except Exception:
+            pass
+    bridge_port = int(bridge_session.get("port") or 8085)
+    bridge_online = _port_open(bridge_port)
+    return {
+        "ok": True,
+        "swarm_board": {"online": True, "url": "http://127.0.0.1:8765"},
+        "gemini_omni": gw,
+        "agy_bridge": {
+            "online": bridge_online,
+            "port": bridge_port,
+            "mcp_url": bridge_session.get("mcp_url") if bridge_online else None,
+            "public_url": bridge_session.get("public_url") if bridge_online else None,
+            "gateway_pid": bridge_session.get("gateway_pid") if bridge_online else None,
+        },
+        "settings": s,
+    }
+
+
+def _omni_admin_request(
+    method: str,
+    api_path: str,
+    payload: dict[str, Any] | None = None,
+    timeout: int = 5,
+) -> tuple[bool, int, Any]:
+    """Call local gemini-omni Admin API (127.0.0.1:8768) reading admin-token.txt server-side only."""
+    admin_url = (os.environ.get("GEMINI_OMNI_ADMIN_URL") or "http://127.0.0.1:8768").rstrip("/")
+    local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    token_path = Path(local_app) / "GeminiOmni" / "admin-token.txt"
+    token = token_path.read_text(encoding="utf-8").strip() if token_path.is_file() else ""
+    if not token:
+        return False, 0, {"error": "admin-token.txt tidak ditemukan"}
+    headers = {"Accept": "application/json", "X-Admin-Token": token}
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json; charset=utf-8"
+    req = urllib.request.Request(f"{admin_url}{api_path}", data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return True, resp.status, json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        try:
+            body = json.loads(raw)
+        except json.JSONDecodeError:
+            body = {"error": raw or str(exc)}
+        return False, exc.code, body
+    except Exception as exc:
+        return False, 0, {"error": str(exc)}
 
 
 def _find_free_port(start_port: int = 8765, host: str = "127.0.0.1") -> int:
@@ -190,9 +303,69 @@ def make_handler(swarm_root: Path | None = None):
                 )
                 return
 
+            if path == "/api/settings":
+                self._send_json(HTTPStatus.OK, {"ok": True, "settings": _read_settings()})
+                return
+
+            if path == "/api/services/status":
+                self._send_json(HTTPStatus.OK, _get_services_status())
+                return
+
+            if path == "/api/omni/accounts":
+                ok, status, data = _omni_admin_request("GET", "/api/accounts")
+                if not ok:
+                    self._send_json(HTTPStatus.OK, {"ok": False, "accounts": [], "error": data.get("error", f"HTTP {status}")})
+                    return
+                accounts = data.get("accounts") if isinstance(data, dict) else data
+                self._send_json(HTTPStatus.OK, {"ok": True, "accounts": accounts if isinstance(accounts, list) else []})
+                return
+
+            if path == "/api/gateway/status":
+                try:
+                    import web2api_worker
+
+                    res = web2api_worker.check_gateway_health()
+                    self._send_json(HTTPStatus.OK, res)
+                except Exception as exc:
+                    self._send_json(HTTPStatus.OK, {"ok": False, "online": False, "error": str(exc)})
+                return
+
             if path == "/api/swarms":
                 self._send_json(HTTPStatus.OK, swarm_board.list_swarms(root=effective_root))
                 return
+
+            if path.startswith("/api/swarms/") and "/workers/" in path and path.endswith("/session"):
+                rest = path[len("/api/swarms/") : -len("/session")]
+                parts = rest.split("/workers/", 1)
+                if len(parts) == 2:
+                    sid = urllib.parse.unquote(parts[0])
+                    wname = urllib.parse.unquote(parts[1])
+                    try:
+                        import web2api_worker
+
+                        sp = web2api_worker.session_path(sid, wname, root=effective_root)
+                        if not sp.is_file():
+                            self._send_json(
+                                HTTPStatus.OK,
+                                {"ok": True, "swarm_id": sid, "worker": wname, "exists": False, "messages": [], "meta": {}},
+                            )
+                            return
+                        data = json.loads(sp.read_text(encoding="utf-8"))
+                        self._send_json(
+                            HTTPStatus.OK,
+                            {
+                                "ok": True,
+                                "swarm_id": sid,
+                                "worker": wname,
+                                "exists": True,
+                                "updated_at": data.get("updated_at"),
+                                "meta": data.get("meta") or {},
+                                "messages": data.get("messages") or [],
+                            },
+                        )
+                    except ValueError as exc:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                    return
 
             if path.startswith("/api/swarms/"):
                 sid = urllib.parse.unquote(path[len("/api/swarms/") :])
@@ -319,6 +492,130 @@ def make_handler(swarm_root: Path | None = None):
                     self._send_json(HTTPStatus.OK, res)
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/settings":
+                body = self._read_json_body()
+                saved = _save_settings(body)
+                self._send_json(HTTPStatus.OK, {"ok": True, "settings": saved})
+                return
+
+            if path == "/api/services/bridge":
+                import subprocess
+
+                body = self._read_json_body()
+                act = str(body.get("action") or "start").strip().lower()
+                if act not in ("start", "stop"):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid action"})
+                    return
+                if not BRIDGE_MANAGER_FILE.is_file():
+                    self._send_json(HTTPStatus.OK, {"ok": False, "error": "bridge_manager.py missing"})
+                    return
+                if act == "start":
+                    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    subprocess.Popen(
+                        [sys.executable, str(BRIDGE_MANAGER_FILE), "start", "agy"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        stdin=subprocess.DEVNULL,
+                        creationflags=flags,
+                        close_fds=(os.name != "nt"),
+                    )
+                    self._send_json(HTTPStatus.OK, {"ok": True, "action": "starting"})
+                else:
+                    proc = subprocess.run(
+                        [sys.executable, str(BRIDGE_MANAGER_FILE), "stop", "agy"],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+                    self._send_json(HTTPStatus.OK, {"ok": proc.returncode == 0, "action": "stopped"})
+                return
+
+            if path == "/api/services/omni":
+                import subprocess
+
+                body = self._read_json_body()
+                act = str(body.get("action") or "start").strip().lower()
+                local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+                omni_dir = Path(local_app) / "GeminiOmni"
+                omni_exe = omni_dir / "gemini-omni.exe"
+                if act == "start":
+                    if not omni_exe.is_file():
+                        self._send_json(HTTPStatus.OK, {"ok": False, "error": "gemini-omni.exe tidak ditemukan"})
+                        return
+                    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    subprocess.Popen(
+                        [str(omni_exe), "serve", "--data-dir", str(omni_dir)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        stdin=subprocess.DEVNULL,
+                        creationflags=flags,
+                        close_fds=(os.name != "nt"),
+                    )
+                    self._send_json(HTTPStatus.OK, {"ok": True, "action": "starting"})
+                else:
+                    subprocess.run(
+                        ["taskkill", "/F", "/IM", "gemini-omni.exe"],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self._send_json(HTTPStatus.OK, {"ok": True, "action": "stopped"})
+                return
+
+            if path.startswith("/api/omni/accounts/") and path.endswith("/patch"):
+                aid = urllib.parse.unquote(path[len("/api/omni/accounts/") : -len("/patch")])
+                body = self._read_json_body()
+                ok, status, data = _omni_admin_request("PATCH", f"/api/accounts/{urllib.parse.quote(aid)}", body)
+                self._send_json(HTTPStatus.OK, {"ok": ok, "status": status, "data": data})
+                return
+
+            if path.startswith("/api/omni/accounts/") and path.endswith("/delete"):
+                aid = urllib.parse.unquote(path[len("/api/omni/accounts/") : -len("/delete")])
+                ok, status, data = _omni_admin_request("DELETE", f"/api/accounts/{urllib.parse.quote(aid)}")
+                self._send_json(HTTPStatus.OK, {"ok": ok, "status": status, "data": data})
+                return
+
+            if path.startswith("/api/swarms/") and "/workers/" in path and path.endswith("/stop"):
+                rest = path[len("/api/swarms/") : -len("/stop")]
+                parts = rest.split("/workers/", 1)
+                if len(parts) == 2:
+                    sid = urllib.parse.unquote(parts[0])
+                    wname = urllib.parse.unquote(parts[1])
+                    try:
+                        res = swarm_board.stop_worker(sid, wname, root=effective_root)
+                        self._send_json(HTTPStatus.OK, res)
+                    except (ValueError, LookupError) as exc:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                    except FileNotFoundError:
+                        self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Swarm not found"})
+                    return
+
+            if path.startswith("/api/swarms/") and path.endswith("/spawn"):
+                raw_sid = path[len("/api/swarms/") : -len("/spawn")]
+                sid = urllib.parse.unquote(raw_sid)
+                try:
+                    body = self._read_json_body()
+                    res = swarm_board.spawn_worker_chat(
+                        swarm_id=sid,
+                        name=str(body.get("name") or "worker"),
+                        role=str(body.get("role") or "worker"),
+                        brief=str(body.get("brief") or body.get("text") or ""),
+                        mode=str(body.get("mode") or "web2api"),
+                        workspace=str(body.get("workspace") or "inherit"),
+                        repo_path=str(body.get("repo_path") or ""),
+                        model=str(body.get("model") or ""),
+                        account_id=str(body.get("account_id") or ""),
+                        max_steps=int(body.get("max_steps") or 12),
+                        dry_run=bool(body.get("dry_run", False)),
+                        root=effective_root,
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                except FileNotFoundError:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Swarm not found"})
                 return
 
             if path.startswith("/api/swarms/") and path.endswith("/post"):
