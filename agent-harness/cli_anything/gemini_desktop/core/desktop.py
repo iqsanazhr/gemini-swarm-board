@@ -56,6 +56,15 @@ def _stop_running_gemini() -> None:
     time.sleep(2.0)
 
 
+def _apply_auto_ghost() -> None:
+    """Hide Gemini Desktop right after (re)launch when auto-ghost preference is ON."""
+    try:
+        if uia_driver.get_auto_ghost():
+            set_ghost_mode(True, persist=False)
+    except Exception:
+        pass
+
+
 def launch_desktop(
     force_restart: bool = False, wait_ready: bool = True, timeout: float = 25.0
 ) -> dict[str, Any]:
@@ -108,6 +117,7 @@ def launch_desktop(
                     pids=cur["pids"], window_timeout=2.0, web_timeout=2.0
                 )
                 if ui.get("web_area_ready"):
+                    _apply_auto_ghost()
                     return {
                         "ok": True,
                         "launched": True,
@@ -203,8 +213,12 @@ def read_visible(max_chars: int = 4000, timeout: float = 15.0) -> dict[str, Any]
     return {"ok": True, **res}
 
 
-def set_ghost_mode(enabled: bool | None = None) -> dict[str, Any]:
-    """Enable, disable, or query invisible click-through Ghost Mode for Gemini Desktop."""
+def set_ghost_mode(enabled: bool | None = None, persist: bool = True) -> dict[str, Any]:
+    """Enable, disable, or query invisible click-through Ghost Mode for Gemini Desktop.
+
+    enabled=True/False also persists the 'auto ghost' preference (default behaviour of
+    every spawn/follow-up/send), so the window stays hidden across automation runs.
+    """
     import uiautomation as auto
 
     rt = app_locator.get_runtime_info()
@@ -216,9 +230,16 @@ def set_ghost_mode(enabled: bool | None = None) -> dict[str, Any]:
             raise RuntimeError("Gemini Desktop window not found")
         hwnd = int(win.NativeWindowHandle or 0)
         if enabled is None:
-            return {"ok": True, "hwnd": hwnd, "ghost": uia_driver.is_ghost_mode(hwnd)}
+            return {
+                "ok": True,
+                "hwnd": hwnd,
+                "ghost": uia_driver.is_ghost_mode(hwnd),
+                "auto_ghost": uia_driver.get_auto_ghost(),
+            }
         res = uia_driver.set_ghost_mode(hwnd, enabled)
-        return {"ok": True, **res}
+        if persist:
+            uia_driver.set_auto_ghost(enabled)
+        return {"ok": True, **res, "auto_ghost": uia_driver.get_auto_ghost()}
 
 
 def notify(title: str, message: str) -> dict[str, Any]:

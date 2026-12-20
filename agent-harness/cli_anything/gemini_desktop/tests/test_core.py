@@ -85,6 +85,31 @@ class TestUIASelectors(unittest.TestCase):
             uia_driver.match_chat_entry(chats, "Does Not Exist")
 
 
+class TestAutoGhost(unittest.TestCase):
+    def test_auto_ghost_default_persist_and_ensure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / "settings.json"
+            with mock.patch.object(uia_driver, "_SETTINGS_FILE", settings):
+                self.assertTrue(uia_driver.get_auto_ghost())  # default ON
+                uia_driver.set_auto_ghost(False)
+                self.assertFalse(uia_driver.get_auto_ghost())
+                uia_driver.set_auto_ghost(True)
+                self.assertTrue(uia_driver.get_auto_ghost())
+
+                # ensure_auto_ghost hides a visible window when preference is ON
+                with mock.patch.object(uia_driver, "is_ghost_mode", return_value=False), \
+                     mock.patch.object(uia_driver, "set_ghost_mode") as sg:
+                    self.assertTrue(uia_driver.ensure_auto_ghost(1234))
+                    sg.assert_called_once_with(1234, True)
+
+                # ...and leaves it alone when preference is OFF
+                uia_driver.set_auto_ghost(False)
+                with mock.patch.object(uia_driver, "is_ghost_mode", return_value=False), \
+                     mock.patch.object(uia_driver, "set_ghost_mode") as sg:
+                    self.assertFalse(uia_driver.ensure_auto_ghost(1234))
+                    sg.assert_not_called()
+
+
 class TestCLISurface(unittest.TestCase):
     def test_status_json_contract(self):
         fake = {

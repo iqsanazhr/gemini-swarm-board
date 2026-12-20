@@ -8,8 +8,11 @@ Config/keystore, or probe undocumented internal IPC named pipes.
 from __future__ import annotations
 
 import ctypes
+import json
+import os
 import time
 from ctypes import wintypes
+from pathlib import Path
 from typing import Any
 
 # Multi-language selector table (Indonesian + English)
@@ -152,6 +155,48 @@ def is_ghost_mode(hwnd: int) -> bool:
     return alpha.value <= 5
 
 
+_SETTINGS_FILE = Path.home() / ".gemini" / "antigravity" / "scratch" / "gemini-desktop-swarm-settings.json"
+
+
+def get_auto_ghost() -> bool:
+    """Persisted preference: automatically hide Gemini Desktop (Ghost Mode) during automation. Default ON."""
+    if os.environ.get("GEMINI_SWARM_AUTO_GHOST", "").strip() in ("0", "false", "off"):
+        return False
+    try:
+        data = json.loads(_SETTINGS_FILE.read_text(encoding="utf-8"))
+        return bool(data.get("auto_ghost", True))
+    except Exception:
+        return True
+
+
+def set_auto_ghost(enabled: bool) -> None:
+    try:
+        _SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            data = json.loads(_SETTINGS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+        data["auto_ghost"] = bool(enabled)
+        _SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def ensure_auto_ghost(hwnd: int) -> bool:
+    """If auto-ghost is enabled and the window is visible, hide it (alpha=1) before any UIA action. Returns ghost state."""
+    if not hwnd:
+        return False
+    if is_ghost_mode(hwnd):
+        return True
+    if get_auto_ghost():
+        try:
+            set_ghost_mode(hwnd, True)
+            return True
+        except Exception:
+            return False
+    return False
+
+
 def set_ghost_mode(hwnd: int, enabled: bool) -> dict[str, Any]:
     """Toggle invisible click-through Ghost Mode (alpha=1 + HWND_BOTTOM) on Gemini Desktop.
 
@@ -163,10 +208,11 @@ def set_ghost_mode(hwnd: int, enabled: bool) -> dict[str, Any]:
     user32 = _user32_win_api()
     ex = user32.GetWindowLongPtrW(hwnd, _GWL_EXSTYLE)
     if enabled:
-        user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE (ensure not minimized!)
+        # Apply transparency BEFORE showing to avoid a visible flash
         new_ex = ex | _WS_EX_LAYERED | _WS_EX_TRANSPARENT
         user32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE, new_ex)
         user32.SetLayeredWindowAttributes(hwnd, 0, 1, _LWA_ALPHA)
+        user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE (ensure not minimized!)
         user32.SetWindowPos(
             hwnd, _HWND_BOTTOM, 0, 0, 0, 0, _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE
         )
@@ -727,7 +773,7 @@ def open_new_chat_uia(
             raise RuntimeError("Gemini Desktop window not found")
         target_hwnd = int(win.NativeWindowHandle or 0)
         prev_hwnd = _save_foreground_hwnd()
-        was_ghost = is_ghost_mode(target_hwnd)
+        was_ghost = ensure_auto_ghost(target_hwnd)
         try:
             _bring_to_front(win, allow_unghost=False)
             web = wait_for_web_area(win, timeout=timeout)
@@ -777,7 +823,7 @@ def switch_chat_uia(
             raise RuntimeError("Gemini Desktop window not found")
         target_hwnd = int(win.NativeWindowHandle or 0)
         prev_hwnd = _save_foreground_hwnd()
-        was_ghost = is_ghost_mode(target_hwnd)
+        was_ghost = ensure_auto_ghost(target_hwnd)
         try:
             _bring_to_front(win, allow_unghost=False)
             web = wait_for_web_area(win, timeout=timeout)
@@ -835,7 +881,7 @@ def send_prompt_uia(
             raise RuntimeError("Gemini Desktop window not found")
         target_hwnd = int(win.NativeWindowHandle or 0)
         prev_hwnd = _save_foreground_hwnd()
-        was_ghost = is_ghost_mode(target_hwnd)
+        was_ghost = ensure_auto_ghost(target_hwnd)
         try:
             _bring_to_front(win, allow_unghost=False)
             web = wait_for_web_area(win, timeout=timeout)

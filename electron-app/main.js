@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const http = require("http");
 const os = require("os");
 const path = require("path");
@@ -87,12 +87,25 @@ ipcMain.handle("win:toggle-maximize", () => {
   else mainWindow.maximize();
 });
 
+function setGeminiGhost(state) {
+  try {
+    const args = ["-m", "cli_anything.gemini_desktop.gemini_desktop_cli", "ghost", state];
+    if (state === "off") {
+      spawnSync("python", args, { windowsHide: true, timeout: 3000, stdio: "ignore" });
+    } else {
+      spawn("python", args, { windowsHide: true, stdio: "ignore" });
+    }
+  } catch {}
+}
+
 app.whenReady().then(async () => {
   await ensureBackendRunning();
+  setGeminiGhost("on");
   createWindow();
 });
 
 app.on("window-all-closed", () => {
+  setGeminiGhost("off");
   if (ownedServer) {
     try {
       ownedServer.kill();
