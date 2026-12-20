@@ -1835,6 +1835,101 @@ html[data-theme="dark"] .sd-mp-glabel { color: #98989D; }
 html[data-theme="dark"] .sd-mp-hint { color: #98989D; }
 .sd-mp-sep { height: 0.5px; background: rgba(0, 0, 0, 0.08); margin: 5px 6px; }
 html[data-theme="dark"] .sd-mp-sep { background: rgba(255, 255, 255, 0.10); }
+/* === Spacedive 1:1 Cosmic Plasma & Liquid-Chrome Thinking Bar === */
+.sd-th-block { padding: 4px 4px 2px; display: flex; flex-direction: column; gap: 6px; }
+.sd-th-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 600; padding: 0 3px; }
+.sd-th-lvl { font-size: 10.5px; font-weight: 700; transition: color 160ms ease-out; }
+.sd-th-lvl[data-tier="low"] { color: #2563EB; }
+.sd-th-lvl[data-tier="medium"] { color: #4F46E5; }
+.sd-th-lvl[data-tier="high"] { color: #9333EA; }
+.sd-th-lvl[data-tier="auto"] { color: #475569; }
+html[data-theme="dark"] .sd-th-lvl[data-tier="low"] { color: #60A5FA; }
+html[data-theme="dark"] .sd-th-lvl[data-tier="medium"] { color: #818CF8; }
+html[data-theme="dark"] .sd-th-lvl[data-tier="high"] { color: #C084FC; text-shadow: 0 0 10px rgba(192,132,252,0.55); }
+html[data-theme="dark"] .sd-th-lvl[data-tier="auto"] { color: #E2E8F0; }
+
+.sd-th-shell {
+  position: relative; height: 22px; border-radius: 999px;
+  background: rgba(15, 23, 42, 0.10);
+  border: 0.5px solid rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.15);
+  overflow: hidden; cursor: pointer; user-select: none;
+}
+html[data-theme="dark"] .sd-th-shell {
+  background: rgba(8, 10, 16, 0.85); border-color: rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.72);
+}
+.sd-th-shell.is-auto { cursor: default; }
+
+@keyframes sdPlasmaFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+@keyframes sdChromeSweep {
+  0% { transform: translateX(0); opacity: 0; }
+  12% { opacity: 1; }
+  55% { transform: translateX(460%); opacity: 1; }
+  68% { transform: translateX(520%); opacity: 0; }
+  100% { transform: translateX(520%); opacity: 0; }
+}
+.sd-th-fill {
+  position: absolute; inset: 0; border-radius: 999px;
+  transform-origin: left center; transform: scaleX(0.62);
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms ease-out;
+  background-size: 220% 100%;
+  overflow: hidden;
+  animation: sdPlasmaFlow 3.6s ease-in-out infinite alternate;
+}
+.sd-th-fill[data-tier="low"] {
+  background: linear-gradient(90deg, #1E3A8A 0%, #2563EB 36%, #60A5FA 68%, #1D4ED8 100%);
+  box-shadow: inset 0 1px 1.5px rgba(255,255,255,0.45), 0 0 12px rgba(59,130,246,0.52);
+}
+.sd-th-fill[data-tier="medium"] {
+  background: linear-gradient(90deg, #312E81 0%, #4F46E5 35%, #818CF8 66%, #4338CA 100%);
+  box-shadow: inset 0 1px 1.5px rgba(255,255,255,0.45), 0 0 14px rgba(99,102,241,0.55);
+}
+.sd-th-fill[data-tier="high"] {
+  background: linear-gradient(90deg, #2E1065 0%, #6D28D9 30%, #A855F7 64%, #D8B4FE 88%, #7C3AED 100%);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,0.55), 0 0 18px rgba(168,85,247,0.72);
+}
+.sd-th-fill[data-tier="auto"] {
+  transform: scaleX(1) !important;
+  background:
+    linear-gradient(122deg, rgba(255,255,255,0.92) 0%, rgba(203,213,225,0.45) 14%, rgba(30,41,59,0.55) 26%, rgba(248,250,252,0.95) 39%, rgba(100,116,139,0.52) 52%, rgba(241,245,249,0.94) 68%, rgba(51,65,85,0.50) 80%, rgba(255,255,255,0.90) 93%, rgba(71,85,105,0.68) 100%),
+    linear-gradient(180deg, #F8FAFC 0%, #CBD5E1 42%, #475569 52%, #94A3B8 82%, #E2E8F0 100%);
+  box-shadow: inset 0 1.5px 2px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(15,23,42,0.55);
+  animation: none;
+}
+.sd-th-dust {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 38%, rgba(255,255,255,0.95), transparent),
+    radial-gradient(1.8px 1.8px at 28% 66%, rgba(224,242,254,0.90), transparent),
+    radial-gradient(1.4px 1.4px at 44% 32%, rgba(233,213,255,0.92), transparent),
+    radial-gradient(1.9px 1.9px at 64% 48%, rgba(255,255,255,0.98), transparent),
+    radial-gradient(1.4px 1.4px at 82% 34%, rgba(245,208,254,0.92), transparent);
+}
+.sd-th-fill[data-tier="auto"] .sd-th-dust { opacity: 0; }
+.sd-th-sheen {
+  position: absolute; top: -4px; bottom: -4px; left: -38%; width: 34%;
+  background: linear-gradient(108deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.28) 35%, rgba(255,255,255,0.90) 50%, rgba(224,242,254,0.28) 65%, rgba(255,255,255,0) 100%);
+  pointer-events: none; opacity: 0;
+}
+.sd-mp-menu.open .sd-th-fill[data-tier="auto"] .sd-th-sheen {
+  opacity: 1; animation: sdChromeSweep 3.2s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+}
+.sd-th-lock {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #1E293B; opacity: 0; pointer-events: none; transition: opacity 160ms ease-out;
+}
+.sd-th-shell.is-auto .sd-th-lock { opacity: 0.9; }
+.sd-th-orb {
+  position: absolute; top: 2px; width: 18px; height: 18px; border-radius: 50%;
+  background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,0.32), 0 0 8px rgba(255,255,255,0.75);
+  transform: translateX(-50%); transition: left 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 140ms ease-out;
+  pointer-events: none;
+}
+.sd-th-shell.is-auto .sd-th-orb { opacity: 0; }
 .sd-mp-think { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 2px 3px 3px; }
 .sd-mp-think-btn {
   border: 0; border-radius: 6.5px; padding: 5px 0; font-size: 11px; font-weight: 500;
@@ -2046,11 +2141,29 @@ html[data-theme="dark"] .mode-pill-btn.active {
               <div class="sd-mp-glabel">Gemini Models</div>
               <div id="sdMpList"></div>
               <div class="sd-mp-sep"></div>
-              <div class="sd-mp-glabel">Thinking Level</div>
-              <div class="sd-mp-think" id="sdMpThink">
-                <button type="button" class="sd-mp-think-btn" data-think="low">Low</button>
-                <button type="button" class="sd-mp-think-btn active" data-think="medium">Med</button>
-                <button type="button" class="sd-mp-think-btn" data-think="high">High</button>
+              <div class="sd-th-block" id="sdThBlock">
+                <div class="sd-th-head">
+                  <span>Thinking</span>
+                  <span class="sd-th-lvl" id="sdThLbl" data-tier="medium">Med</span>
+                </div>
+                <div class="sd-th-shell" id="sdThShell" title="Klik untuk atur Thinking Level (terkunci di mode Auto)">
+                  <div class="sd-th-fill" id="sdThFill" data-tier="medium">
+                    <div class="sd-th-dust" aria-hidden="true"></div>
+                    <div class="sd-th-sheen" aria-hidden="true"></div>
+                  </div>
+                  <div class="sd-th-orb" id="sdThOrb" style="left:60%;"></div>
+                  <span class="sd-th-lock" aria-hidden="true">
+                    <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                      <rect x="2.5" y="5.5" width="7" height="5" rx="1.4" stroke="currentColor" stroke-width="1.35"/>
+                      <path d="M4.2 5.5V4a1.8 1.8 0 0 1 3.6 0v1.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                </div>
+                <div class="sd-mp-think" id="sdMpThink">
+                  <button type="button" class="sd-mp-think-btn" data-think="low">Low</button>
+                  <button type="button" class="sd-mp-think-btn active" data-think="medium">Med</button>
+                  <button type="button" class="sd-mp-think-btn" data-think="high">High</button>
+                </div>
               </div>
             </div>
           </div>
@@ -3215,7 +3328,8 @@ html[data-theme="dark"] .mode-pill-btn.active {
       const bars = document.createElement("div");
       bars.className = "omni-bars";
       const rq = acc.realtime_quota || null;
-      const rqHtml = rq && ((rq.five_hourly_pct !== null && rq.five_hourly_pct !== undefined) || (rq.weekly_pct !== null && rq.weekly_pct !== undefined))
+      const hasRq = rq && ((rq.five_hourly_pct !== null && rq.five_hourly_pct !== undefined) || (rq.weekly_pct !== null && rq.weekly_pct !== undefined));
+      const rqHtml = hasRq
         ? `
           <div class="omni-bar-box">
             <div class="omni-bar-label"><span>Kuota 5 Jam (Google)</span><span>${rq.five_hourly_pct ?? 0}%${rq.five_hourly_remaining ? ` · ${rq.five_hourly_remaining}` : ""}</span></div>
@@ -3226,7 +3340,11 @@ html[data-theme="dark"] .mode-pill-btn.active {
             <div class="omni-bar-track"><div class="omni-bar-fill ${_barClass(rq.weekly_pct || 0)}" style="width:${Math.min(100, rq.weekly_pct || 0)}%"></div></div>
           </div>
         `
-        : "";
+        : `
+          <div class="omni-bar-box" style="grid-column:span 2;font-size:11px;color:#6E6E73;padding:2px 0;">
+            Kuota Google (/usage): menunggu sinkronisasi otomatis dari gemini-omni…
+          </div>
+        `;
       bars.innerHTML = `
         ${rqHtml}
         <div class="omni-bar-box">
@@ -3527,10 +3645,39 @@ html[data-theme="dark"] .mode-pill-btn.active {
       return "";
     };
 
+    function syncThinkBar(modelId, thinkLvl) {
+      const shell = $("sdThShell");
+      const fill = $("sdThFill");
+      const lbl = $("sdThLbl");
+      const orb = $("sdThOrb");
+      if (!shell || !fill || !lbl || !orb) return;
+      const isAuto = String(modelId || "").toLowerCase().includes("auto");
+      const tier = isAuto ? "auto" : (thinkLvl || "medium");
+      shell.classList.toggle("is-auto", isAuto);
+      fill.dataset.tier = tier;
+      lbl.dataset.tier = tier;
+      if (isAuto) {
+        lbl.textContent = "Auto · Locked";
+        fill.style.transform = "scaleX(1)";
+        document.querySelectorAll(".sd-mp-think-btn").forEach((x) => { x.disabled = true; x.classList.remove("active"); });
+      } else {
+        const pct = tier === "low" ? 0.30 : tier === "high" ? 0.96 : 0.62;
+        lbl.textContent = tier === "low" ? "Low" : tier === "high" ? "High" : "Med";
+        fill.style.transform = `scaleX(${pct})`;
+        orb.style.left = `${Math.max(8, Math.min(93, Math.round(pct * 100)))}%`;
+        document.querySelectorAll(".sd-mp-think-btn").forEach((x) => {
+          x.disabled = false;
+          x.classList.toggle("active", x.dataset.think === tier);
+        });
+      }
+    }
+    window._syncThinkBar = syncThinkBar;
+
     window._renderSdModelMenu = (models, activeModel) => {
       const act = activeModel || models[0] || "";
       labelEl.textContent = niceName(act);
       dotEl.dataset.fam = famOf(act);
+      syncThinkBar(act, ($("quickThinkSel") && $("quickThinkSel").value) || "medium");
       list.innerHTML = "";
       for (const m of models) {
         const it = document.createElement("button");
@@ -3575,11 +3722,23 @@ html[data-theme="dark"] .mode-pill-btn.active {
         btn.setAttribute("aria-expanded", "false");
       }
     });
+    const thShell = $("sdThShell");
+    if (thShell) {
+      thShell.addEventListener("click", (e) => {
+        if (thShell.classList.contains("is-auto")) return;
+        const rect = thShell.getBoundingClientRect();
+        const ratio = (e.clientX - rect.left) / rect.width;
+        const lvl = ratio < 0.36 ? "low" : ratio > 0.68 ? "high" : "medium";
+        const btn = document.querySelector(`.sd-mp-think-btn[data-think="${lvl}"]`);
+        if (btn) btn.click();
+      });
+    }
     document.querySelectorAll(".sd-mp-think-btn").forEach((tb) => {
       tb.addEventListener("click", async () => {
+        if (tb.disabled) return;
         const lvl = tb.dataset.think || "medium";
-        document.querySelectorAll(".sd-mp-think-btn").forEach((x) => x.classList.toggle("active", x === tb));
         if ($("quickThinkSel")) $("quickThinkSel").value = lvl;
+        syncThinkBar(($("quickModelSel") && $("quickModelSel").value) || "", lvl);
         try {
           await fetch("/api/settings", {
             method: "POST",
