@@ -214,7 +214,7 @@ def create_swarm(
                 "name": coord,
                 "role": "coordinator",
                 "chat_title": "",
-                "status": "working",
+                "status": "waiting",
                 "last_seen_seq": 0,
                 "updated_at": now,
             }

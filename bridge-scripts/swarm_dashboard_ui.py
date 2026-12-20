@@ -3087,9 +3087,12 @@ html[data-theme="dark"] .mac-alert {
       }
     }
 
-    // Live AI typing / working indicator bubbles for active agents
+    // Live AI typing / working indicator bubbles for genuinely active agents only
     const activeMembers = Object.values(snap.members || {}).filter(
-      (mem) => mem && mem.status === "working"
+      (mem) =>
+        mem &&
+        mem.status === "working" &&
+        (Boolean(mem.worker_pid) || Boolean((mem.current_task || "").trim()) || allMsgs.length > 0)
     );
     if (activeMembers.length && (state.filterKey === "all" || !state.filterKey)) {
       for (const am of activeMembers) {
