@@ -173,13 +173,15 @@ function isServerUp() {
 }
 
 function findPythonW() {
-  try {
-    const res = spawnSync("where", ["pythonw.exe"], { encoding: "utf8", windowsHide: true });
-    if (res.status === 0 && res.stdout) {
-      const first = res.stdout.trim().split(/\r?\n/)[0];
-      if (first && fs.existsSync(first)) return first;
-    }
-  } catch {}
+  const candidates = [
+    path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WindowsApps", "pythonw.exe"),
+    path.join(process.env.LOCALAPPDATA || "", "Programs", "Python", "Python312", "pythonw.exe"),
+    path.join(process.env.LOCALAPPDATA || "", "Programs", "Python", "Python311", "pythonw.exe"),
+    "C:\\Python312\\pythonw.exe",
+  ];
+  for (const c of candidates) {
+    if (c && fs.existsSync(c)) return c;
+  }
   return "pythonw";
 }
 const PYTHON_GUI = findPythonW();
