@@ -1757,6 +1757,27 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
 .titlebar-right .pill-btn { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; border-radius: 8px; }
 .titlebar-right .icon-btn { width: 28px; height: 28px; border-radius: 8px; }
 .tb-divider { width: 1px; height: 16px; background: rgba(120,120,128,0.22); margin: 0 2px; }
+.mode-pill-seg {
+  display: inline-flex; align-items: center; padding: 2px; gap: 2px;
+  border-radius: 8px; background: rgba(120, 120, 128, 0.14);
+  flex-shrink: 0;
+}
+.mode-pill-btn {
+  border: 0; background: transparent; color: inherit;
+  font-size: 11px; font-weight: 500; padding: 4px 8px; border-radius: 6px;
+  cursor: pointer; white-space: nowrap; opacity: 0.72;
+  transition: background-color 140ms ease-out, opacity 140ms ease-out, transform 120ms ease-out;
+}
+.mode-pill-btn:active { transform: scale(0.96); }
+.mode-pill-btn.active {
+  opacity: 1; font-weight: 600;
+  background: #FFFFFF; color: #1D1D1F;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
+}
+html[data-theme="dark"] .mode-pill-btn.active {
+  background: #333338; color: #F5F5F7;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
 
 .toast {
     position: fixed;
@@ -1928,6 +1949,10 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
       <div class="composer-wrap">
         <div class="composer">
           <textarea id="composerInput" class="composer-input" rows="1" placeholder="Ketik tugas untuk Coordinator…"></textarea>
+          <div class="mode-pill-seg" id="quickModeSeg" role="group" aria-label="Mode Eksekusi Swarm">
+            <button type="button" class="mode-pill-btn active" data-qmode="web2api" title="Mode Web2API (Headless CLI/HTTP — 0 UI scan)">Web2API</button>
+            <button type="button" class="mode-pill-btn" data-qmode="task" title="Mode Win UI (Gemini Desktop Windows UIA)">Win UI</button>
+          </div>
           <label class="composer-toggle" title="Otomatis buka / kirim ke chat Coordinator di Gemini Desktop (mode Tugas)">
             <input type="checkbox" id="chkGemini" checked />
             <span>Gemini</span>
@@ -2797,6 +2822,7 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
       text = `[done] ${text}`;
     }
     const sendToDesktop = Boolean($("chkGemini") && $("chkGemini").checked);
+    const activeMode = ($("selDefaultMode") && $("selDefaultMode").value) || "web2api";
     const origHtml = btn.innerHTML;
 
     // Optimistic UI: clear input immediately & switch send button to spinner
@@ -2817,7 +2843,7 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
           text,
           channel: state.channel === "*" ? "main" : state.channel,
           send_to_desktop: sendToDesktop,
-          mode: "task",
+          mode: activeMode,
         }),
       });
       const data = await res.json();
@@ -3285,6 +3311,10 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
       if ($("sdAcUrl")) $("sdAcUrl").textContent = st.gateway_url || "http://127.0.0.1:8081";
       const modeVal = st.default_worker_mode || "web2api";
       document.querySelectorAll(".sd-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === modeVal));
+      document.querySelectorAll(".mode-pill-btn").forEach((b) => {
+        const isW2a = modeVal === "web2api" || modeVal === "omni_agent";
+        b.classList.toggle("active", (b.dataset.qmode === "web2api" && isW2a) || (b.dataset.qmode === "task" && !isW2a));
+      });
       $("selDefaultMode").value = modeVal;
       $("inpGwUrl").value = st.gateway_url || "http://127.0.0.1:8081";
       $("inpDefaultModel").value = st.default_model || "";
@@ -3299,6 +3329,23 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
     refreshGatewayStatus(false);
     loadOmniAccounts();
     refreshServicesPanel();
+  });
+  document.querySelectorAll(".mode-pill-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const m = btn.dataset.qmode || "web2api";
+      document.querySelectorAll(".mode-pill-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".sd-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
+      if ($("selDefaultMode")) $("selDefaultMode").value = m;
+      if ($("sdAcEngine")) $("sdAcEngine").textContent = m;
+      try {
+        await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ default_worker_mode: m }),
+        });
+        showToast(m === "web2api" ? "Mode Web2API aktif (headless, 0 UI scan)" : "Mode Win UI aktif (Gemini Desktop UIA)");
+      } catch {}
+    });
   });
   $("btnCloseSettings").addEventListener("click", () => $("settingsModal").classList.remove("open"));
   $("settingsModal").addEventListener("click", (e) => {
