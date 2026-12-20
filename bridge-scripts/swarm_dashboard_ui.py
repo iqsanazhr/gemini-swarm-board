@@ -3252,9 +3252,7 @@ html[data-theme="dark"] .mode-pill-btn.active {
   }
 
   async function apiListOmniAccounts() {
-    if (window.omniBridge && window.omniBridge.isAvailable) {
-      return window.omniBridge.listAccounts();
-    }
+    // Always use Swarm Board proxy so realtime_quota from /api/usage is merged (works in Electron & browser)
     const r = await fetch("/api/omni/accounts");
     return r.json();
   }
