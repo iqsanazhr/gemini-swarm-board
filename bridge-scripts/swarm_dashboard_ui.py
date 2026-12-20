@@ -3109,13 +3109,14 @@ html[data-theme="dark"] .mac-alert {
         dots.className = "typing-dots";
         dots.setAttribute("aria-hidden", "true");
         dots.innerHTML = "<span></span><span></span><span></span>";
-        const lbl = document.createElement("span");
-        lbl.className = "typing-label";
+        bubble.appendChild(dots);
         const taskHint = (am.current_task || "").trim();
-        lbl.textContent = taskHint
-          ? `${am.name} · ${taskHint}`
-          : `${am.name} sedang berpikir…`;
-        bubble.append(dots, lbl);
+        if (taskHint && taskHint !== "Selesai") {
+          const lbl = document.createElement("span");
+          lbl.className = "typing-label";
+          lbl.textContent = taskHint;
+          bubble.appendChild(lbl);
+        }
         trow.append(av, bubble);
         feed.appendChild(trow);
       }
@@ -3791,6 +3792,19 @@ html[data-theme="dark"] .mac-alert {
         const label = document.createElement("div");
         label.className = "sess-role";
         label.textContent = role === "tool" ? `tool · ${m.name || "call"}` : role;
+        box.appendChild(label);
+        if (m.reasoning_content) {
+          const det = document.createElement("details");
+          det.style.cssText = "margin:4px 0 8px;padding:6px 10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);font-size:11.5px;color:var(--text-secondary);";
+          const sum = document.createElement("summary");
+          sum.style.cssText = "cursor:pointer;font-weight:600;user-select:none;";
+          sum.textContent = "Proses berpikir";
+          const rt = document.createElement("pre");
+          rt.style.cssText = "margin:6px 0 0;white-space:pre-wrap;font-family:inherit;line-height:1.45;";
+          rt.textContent = String(m.reasoning_content);
+          det.append(sum, rt);
+          box.appendChild(det);
+        }
         const txt = document.createElement("div");
         let content = typeof m.content === "string" ? m.content : JSON.stringify(m.content || "");
         if (m.tool_calls && Array.isArray(m.tool_calls) && m.tool_calls.length) {
@@ -3798,7 +3812,7 @@ html[data-theme="dark"] .mac-alert {
           content = content ? `${content}\n\n${tcText}` : tcText;
         }
         txt.textContent = content || "(kosong)";
-        box.append(label, txt);
+        box.appendChild(txt);
         body.appendChild(box);
       }
       body.scrollTop = body.scrollHeight;

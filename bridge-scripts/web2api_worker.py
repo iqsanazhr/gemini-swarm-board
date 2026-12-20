@@ -678,8 +678,11 @@ def run_worker_turn(
             msg = choices[0].get("message") or {}
             tool_calls = msg.get("tool_calls") or []
             content = str(msg.get("content") or "")
+            reasoning = str(msg.get("reasoning_content") or msg.get("reasoning") or "")
 
             assistant_entry: dict[str, Any] = {"role": "assistant", "content": content}
+            if reasoning:
+                assistant_entry["reasoning_content"] = reasoning
             if tool_calls:
                 assistant_entry["tool_calls"] = tool_calls
             messages.append(assistant_entry)
@@ -692,6 +695,15 @@ def run_worker_turn(
                 tc_id = str(tc.get("id") or f"call_{step}")
                 fn = tc.get("function") or {}
                 fn_name = str(fn.get("name") or "")
+                try:
+                    swarm_board.update_worker_tasks(
+                        swarm_id=swarm_id,
+                        name=name,
+                        current_task=f"tool: {fn_name}",
+                        root=root,
+                    )
+                except Exception:
+                    pass
                 fn_args = _parse_tool_args(fn.get("arguments"))
                 res = execute_tool(
                     fn_name,
