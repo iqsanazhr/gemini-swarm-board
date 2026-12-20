@@ -1767,6 +1767,82 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
 }
 .cmp-select:focus-visible { box-shadow: 0 0 0 2.5px rgba(0, 113, 227, 0.28); }
 html[data-theme="dark"] .cmp-select { background: rgba(255, 255, 255, 0.10); color: #F5F5F7; }
+/* === Spacedive 1:1 MacBook Model Picker === */
+.sd-mp-wrap { position: relative; flex-shrink: 0; }
+.sd-mp-btn {
+  height: 29px; padding: 0 8px 0 9px; border-radius: 8.5px;
+  border: 0.5px solid rgba(0, 0, 0, 0.13);
+  background: rgba(15, 23, 42, 0.042);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.72);
+  color: inherit; font-size: 11.5px; font-weight: 500; letter-spacing: -0.01em;
+  display: inline-flex; align-items: center; gap: 6px;
+  cursor: pointer; outline: none; white-space: nowrap;
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease-out, background-color 140ms ease-out;
+}
+.sd-mp-btn:active { transform: scale(0.97); }
+.sd-mp-btn[aria-expanded="true"] { border-color: rgba(0, 113, 227, 0.55); background: rgba(0, 113, 227, 0.07); }
+html[data-theme="dark"] .sd-mp-btn {
+  background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.10); color: #F5F5F7;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sd-mp-btn:hover { background: rgba(15, 23, 42, 0.072); border-color: rgba(0, 0, 0, 0.20); }
+  html[data-theme="dark"] .sd-mp-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); }
+}
+.sd-mp-dot {
+  width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, #38BDF8 0%, #2563EB 100%);
+  box-shadow: 0 0 0 1.5px rgba(37, 99, 235, 0.14);
+}
+.sd-mp-dot[data-fam="neon"] { background: linear-gradient(135deg, #A855F7 0%, #4F46E5 100%); box-shadow: 0 0 0 1.5px rgba(79, 70, 229, 0.16); }
+.sd-mp-dot[data-fam="auto"] { background: linear-gradient(135deg, #34D399 0%, #059669 100%); box-shadow: 0 0 0 1.5px rgba(5, 150, 105, 0.16); }
+.sd-mp-chev { width: 11px; height: 11px; opacity: 0.72; flex-shrink: 0; }
+.sd-mp-menu {
+  position: absolute; bottom: calc(100% + 7px); right: 0; min-width: 224px;
+  padding: 5px; border-radius: 12px; z-index: 60;
+  background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 14px 32px -8px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255,255,255,0.9);
+  transform-origin: bottom right;
+  opacity: 0; transform: scale(0.95) translateY(4px); pointer-events: none;
+  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+html[data-theme="dark"] .sd-mp-menu {
+  background: rgba(30, 32, 38, 0.95);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 18px 36px -8px rgba(0, 0, 0, 0.62);
+}
+.sd-mp-menu.open { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
+.sd-mp-glabel {
+  padding: 4px 8px 3px; font-size: 9.5px; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase; color: #6E6E73;
+}
+html[data-theme="dark"] .sd-mp-glabel { color: #98989D; }
+.sd-mp-item {
+  width: 100%; border: 0; background: transparent; color: inherit;
+  min-height: 28px; padding: 5px 8px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; font-weight: 500; cursor: pointer; text-align: left;
+  transition: background-color 110ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sd-mp-item:hover { background: rgba(0, 0, 0, 0.055); }
+  html[data-theme="dark"] .sd-mp-item:hover { background: rgba(255, 255, 255, 0.08); }
+}
+.sd-mp-item.selected { font-weight: 600; }
+.sd-mp-item-l { display: inline-flex; align-items: center; gap: 7px; }
+.sd-mp-check { width: 12px; color: #0071E3; font-weight: 700; opacity: 0; text-align: center; }
+.sd-mp-item.selected .sd-mp-check { opacity: 1; }
+.sd-mp-hint { font-size: 10.5px; color: #6E6E73; font-weight: 400; }
+html[data-theme="dark"] .sd-mp-hint { color: #98989D; }
+.sd-mp-sep { height: 0.5px; background: rgba(0, 0, 0, 0.08); margin: 5px 6px; }
+html[data-theme="dark"] .sd-mp-sep { background: rgba(255, 255, 255, 0.10); }
+.sd-mp-think { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 2px 3px 3px; }
+.sd-mp-think-btn {
+  border: 0; border-radius: 6.5px; padding: 5px 0; font-size: 11px; font-weight: 500;
+  background: rgba(120, 120, 128, 0.12); color: inherit; cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out, transform 120ms ease-out;
+}
+.sd-mp-think-btn:active { transform: scale(0.96); }
+.sd-mp-think-btn.active { background: #0071E3; color: #FFFFFF; font-weight: 600; }
 .tb-divider { width: 1px; height: 16px; background: rgba(120,120,128,0.22); margin: 0 2px; }
 .mode-pill-seg {
   display: inline-flex; align-items: center; padding: 2px; gap: 2px;
@@ -1960,17 +2036,29 @@ html[data-theme="dark"] .mode-pill-btn.active {
       <div class="composer-wrap">
         <div class="composer">
           <textarea id="composerInput" class="composer-input" rows="1" placeholder="Tulis tugas untuk Swarm…"></textarea>
-          <select id="quickModelSel" class="cmp-select" title="Pilih Model Gemini" aria-label="Pilih Model">
-            <option value="">auto</option>
-          </select>
-          <select id="quickThinkSel" class="cmp-select" title="Thinking Level" aria-label="Thinking Level">
-            <option value="low">Low</option>
-            <option value="medium" selected>Med</option>
-            <option value="high">High</option>
-          </select>
-          <div class="mode-pill-seg" id="quickModeSeg" role="group" aria-label="Mode Eksekusi Swarm">
-            <button type="button" class="mode-pill-btn active" data-qmode="web2api" title="Mode Web2API (Headless CLI/HTTP — 0 UI scan)">Web2API</button>
-            <button type="button" class="mode-pill-btn" data-qmode="task" title="Mode Win UI (Gemini Desktop Windows UIA)">Win UI</button>
+          <div class="sd-mp-wrap" id="sdModelPicker">
+            <button type="button" class="sd-mp-btn" id="sdMpBtn" aria-haspopup="menu" aria-expanded="false" title="Pilih Model &amp; Thinking Level">
+              <span class="sd-mp-dot" id="sdMpDot" data-fam="helium"></span>
+              <span id="sdMpLabel">Auto</span>
+              <svg class="sd-mp-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6 3-3 3 3"/><path d="m5 10 3 3 3-3"/></svg>
+            </button>
+            <div class="sd-mp-menu" id="sdMpMenu" role="menu">
+              <div class="sd-mp-glabel">Gemini Models</div>
+              <div id="sdMpList"></div>
+              <div class="sd-mp-sep"></div>
+              <div class="sd-mp-glabel">Thinking Level</div>
+              <div class="sd-mp-think" id="sdMpThink">
+                <button type="button" class="sd-mp-think-btn" data-think="low">Low</button>
+                <button type="button" class="sd-mp-think-btn active" data-think="medium">Med</button>
+                <button type="button" class="sd-mp-think-btn" data-think="high">High</button>
+              </div>
+            </div>
+          </div>
+          <select id="quickModelSel" style="display:none;"><option value="">auto</option></select>
+          <select id="quickThinkSel" style="display:none;"><option value="low">Low</option><option value="medium" selected>Med</option><option value="high">High</option></select>
+          <div class="mode-pill-seg" id="quickModeSeg" role="group" aria-label="Mode Eksekusi Swarm" style="display:none;">
+            <button type="button" class="mode-pill-btn active" data-qmode="web2api">Web2API</button>
+            <button type="button" class="mode-pill-btn" data-qmode="task">Win UI</button>
           </div>
           <label class="composer-toggle" style="display:none;">
             <input type="checkbox" id="chkGemini" checked />
@@ -3004,6 +3092,7 @@ html[data-theme="dark"] .mode-pill-btn.active {
         const cur = qm.value;
         qm.innerHTML = data.models.map((m) => `<option value="${m}">${m.replace(/^gemini-/, "")}</option>`).join("");
         if (cur && data.models.includes(cur)) qm.value = cur;
+        if (window._renderSdModelMenu) window._renderSdModelMenu(data.models, qm.value || data.models[0]);
       }
       const headDot = $("sdHeadDot");
       if (headDot) headDot.className = `sd-nav-dot ${online ? "on" : ""}`;
@@ -3410,6 +3499,98 @@ html[data-theme="dark"] .mode-pill-btn.active {
       } catch {}
     });
   }
+
+  // Spacedive 1:1 Floating Model Picker Logic
+  (function initSdModelPicker() {
+    const btn = $("sdMpBtn");
+    const menu = $("sdMpMenu");
+    const list = $("sdMpList");
+    const labelEl = $("sdMpLabel");
+    const dotEl = $("sdMpDot");
+    if (!btn || !menu || !list) return;
+
+    const famOf = (id) => {
+      const s = String(id || "").toLowerCase();
+      if (s.includes("neon")) return "neon";
+      if (s.includes("auto")) return "auto";
+      return "helium";
+    };
+    const niceName = (id) => {
+      const s = String(id || "").replace(/^gemini-/, "");
+      return s.split("-").map((w) => w ? w[0].toUpperCase() + w.slice(1) : "").join(" ") || "Auto";
+    };
+    const hintOf = (id) => {
+      const s = String(id || "").toLowerCase();
+      if (s.includes("helium")) return "Everyday";
+      if (s.includes("neon")) return "Deep";
+      if (s.includes("auto")) return "Smart";
+      return "";
+    };
+
+    window._renderSdModelMenu = (models, activeModel) => {
+      const act = activeModel || models[0] || "";
+      labelEl.textContent = niceName(act);
+      dotEl.dataset.fam = famOf(act);
+      list.innerHTML = "";
+      for (const m of models) {
+        const it = document.createElement("button");
+        it.type = "button";
+        it.className = `sd-mp-item${m === act ? " selected" : ""}`;
+        it.innerHTML = `
+          <span class="sd-mp-item-l">
+            <span class="sd-mp-check">✓</span>
+            <span class="sd-mp-dot" data-fam="${famOf(m)}"></span>
+            <span>${niceName(m)}</span>
+          </span>
+          <span class="sd-mp-hint">${hintOf(m)}</span>
+        `;
+        it.addEventListener("click", async () => {
+          if ($("quickModelSel")) $("quickModelSel").value = m;
+          if ($("inpDefaultModel")) $("inpDefaultModel").value = m;
+          window._renderSdModelMenu(models, m);
+          menu.classList.remove("open");
+          btn.setAttribute("aria-expanded", "false");
+          try {
+            await fetch("/api/settings", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ default_model: m }),
+            });
+            showToast(`Model: ${niceName(m)}`);
+          } catch {}
+        });
+        list.appendChild(it);
+      }
+    };
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !menu.classList.contains("open");
+      menu.classList.toggle("open", willOpen);
+      btn.setAttribute("aria-expanded", String(willOpen));
+    });
+    document.addEventListener("click", (e) => {
+      if (!menu.contains(e.target) && e.target !== btn) {
+        menu.classList.remove("open");
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.querySelectorAll(".sd-mp-think-btn").forEach((tb) => {
+      tb.addEventListener("click", async () => {
+        const lvl = tb.dataset.think || "medium";
+        document.querySelectorAll(".sd-mp-think-btn").forEach((x) => x.classList.toggle("active", x === tb));
+        if ($("quickThinkSel")) $("quickThinkSel").value = lvl;
+        try {
+          await fetch("/api/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ thinking_level: lvl }),
+          });
+          showToast(`Thinking: ${lvl}`);
+        } catch {}
+      });
+    });
+  })();
   $("btnCloseSettings").addEventListener("click", () => $("settingsModal").classList.remove("open"));
   $("settingsModal").addEventListener("click", (e) => {
     if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open");
