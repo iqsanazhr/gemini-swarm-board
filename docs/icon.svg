@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- Soft outer elevation shadow -->
+    <filter id="outerShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1E293B" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+
+    <!-- Frosted white/silver liquid glass squircle base -->
+    <linearGradient id="glassBase" x1="80" y1="36" x2="432" y2="476" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#F4F6FB"/>
+      <stop offset="100%" stop-color="#E6EAF4"/>
+    </linearGradient>
+
+    <!-- Subtle inner specular rim -->
+    <linearGradient id="glassRim" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#CBD5E1" stop-opacity="0.45"/>
+    </linearGradient>
+
+    <!-- Delicate ambient aura behind the star -->
+    <radialGradient id="starAura" cx="50%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#8B5CF6" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Main iridescent Gemini star gradient -->
+    <linearGradient id="starGrad" x1="128" y1="128" x2="384" y2="384" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="32%" stop-color="#2563EB"/>
+      <stop offset="68%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+
+    <!-- Upper-left liquid glass highlight on star -->
+    <linearGradient id="starSheen" x1="150" y1="120" x2="330" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="42%" stop-color="#E0F2FE" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Inner star depth glow -->
+    <filter id="starGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- macOS Rounded Squircle Base -->
+  <g filter="url(#outerShadow)">
+    <rect x="32" y="32" width="448" height="448" rx="108" fill="url(#glassBase)"/>
+  </g>
+  <rect x="33.5" y="33.5" width="445" height="445" rx="106.5" stroke="url(#glassRim)" stroke-width="3"/>
+
+  <!-- Soft iridescent aura -->
+  <circle cx="256" cy="256" r="168" fill="url(#starAura)"/>
+
+  <!-- Top curved liquid glass sheen -->
+  <path d="M140 33.5H372C431 33.5 478.5 81 478.5 140V168C410 198 336 212 256 212C176 212 102 198 33.5 168V140C33.5 81 81 33.5 140 33.5Z"
+        fill="#FFFFFF" fill-opacity="0.42"/>
+
+  <!-- Gemini-inspired 4-Point Diamond Star -->
+  <g filter="url(#starGlow)">
+    <path d="M256 100
+             C260 192, 320 252, 412 256
+             C320 260, 260 320, 256 412
+             C252 320, 192 260, 100 256
+             C192 252, 252 192, 256 100Z"
+          fill="url(#starGrad)"/>
+  </g>
+
+  <!-- Crisp inner glass sheen overlay on star -->
+  <path d="M256 100
+           C260 192, 320 252, 412 256
+           C320 260, 260 320, 256 412
+           C252 320, 192 260, 100 256
+           C192 252, 252 192, 256 100Z"
+        fill="url(#starSheen)"/>
+
+  <!-- Subtle center diamond core highlight -->
+  <path d="M256 202
+           C258 232, 280 254, 310 256
+           C280 258, 258 280, 256 310
+           C254 280, 232 258, 202 256
+           C232 254, 254 232, 256 202Z"
+        fill="#FFFFFF" fill-opacity="0.58"/>
+</svg>

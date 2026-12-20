@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./docs/icon.png" alt="Gemini Swarm Board Icon" width="112" />
+  <img src="./docs/icon.svg" alt="Gemini Swarm Board Icon" width="112" />
   <h1>Gemini Swarm Board Harness</h1>
   <p>
     <strong>Harness multi-agent <code>/swarm</code> hybrid (Headless Web2API <code>gemini-omni</code> + Google Gemini Desktop mode <code>Tugas</code>) — dilengkapi bundled <code>bridge-mcp-agy</code>, Login Google tanpa ekstensi, Pengaturan split-pane macOS, rate-limiting guardrails, transkrip chat AI, dan Electron <code>.exe</code> bebas kedipan terminal.</strong>

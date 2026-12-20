@@ -79,9 +79,13 @@ async function ensureOmniRunning() {
   if (await isUrlUp(gwUrl, 600)) return;
   if (!fs.existsSync(OMNI_EXE)) return;
   try {
-    const p = spawn(OMNI_EXE, ["serve", "--data-dir", OMNI_DATA_DIR], {
+    // Use pythonw + CREATE_NO_WINDOW (0x08000000) so console-subsystem Rust exe NEVER flashes a terminal window
+    const pyCode = [
+      "import subprocess,sys",
+      "subprocess.Popen(sys.argv[1:],creationflags=0x08000000,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True)",
+    ].join(";");
+    const p = spawn(PYTHON_GUI, ["-c", pyCode, OMNI_EXE, "serve", "--data-dir", OMNI_DATA_DIR], {
       windowsHide: true,
-      detached: true,
       stdio: "ignore",
     });
     p.unref();
