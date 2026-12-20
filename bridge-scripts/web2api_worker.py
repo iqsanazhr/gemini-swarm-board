@@ -734,13 +734,30 @@ def run_worker_turn(
             root=root,
         )
         if not posted_done:
-            summary = (final_text or "Completed tool steps.").strip()[:600]
-            swarm_board.post_message(
-                swarm_id,
-                sender=nm,
-                text=f"@coordinator [done] {summary}",
-                root=root,
+            raw_summary = (final_text or "Completed tool steps.").strip()[:600]
+            _low = raw_summary.lower()
+            is_gemini_err = (
+                "i encountered an error doing what you asked" in _low
+                or "something went wrong. please try again" in _low
             )
+            if is_gemini_err:
+                swarm_board.post_message(
+                    swarm_id,
+                    sender=nm,
+                    text=(
+                        f"@coordinator [blocker] Gemini Web mengembalikan error sementara "
+                        f"(\"{raw_summary}\"). Coba kirim ulang, ganti model (mis. Auto / 4 Neon), "
+                        f"atau klik Sync ulang akun di ekstensi Edge."
+                    ),
+                    root=root,
+                )
+            else:
+                swarm_board.post_message(
+                    swarm_id,
+                    sender=nm,
+                    text=f"@coordinator [done] {raw_summary}",
+                    root=root,
+                )
         return {
             "ok": True,
             "engine": engine,
