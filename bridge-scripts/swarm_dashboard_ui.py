@@ -1756,6 +1756,17 @@ html[data-theme="dark"] .set-toggle { border-bottom-color: rgba(255,255,255,0.07
 .titlebar-right { gap: 6px; }
 .titlebar-right .pill-btn { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; border-radius: 8px; }
 .titlebar-right .icon-btn { width: 28px; height: 28px; border-radius: 8px; }
+.cmp-select {
+  appearance: none; -webkit-appearance: none;
+  border: 0; border-radius: 7px;
+  background: rgba(120, 120, 128, 0.12);
+  color: inherit; font-size: 11px; font-weight: 500;
+  padding: 4px 8px; cursor: pointer; outline: none;
+  max-width: 124px; flex-shrink: 0;
+  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+.cmp-select:focus-visible { box-shadow: 0 0 0 2.5px rgba(0, 113, 227, 0.28); }
+html[data-theme="dark"] .cmp-select { background: rgba(255, 255, 255, 0.10); color: #F5F5F7; }
 .tb-divider { width: 1px; height: 16px; background: rgba(120,120,128,0.22); margin: 0 2px; }
 .mode-pill-seg {
   display: inline-flex; align-items: center; padding: 2px; gap: 2px;
@@ -1948,16 +1959,24 @@ html[data-theme="dark"] .mode-pill-btn.active {
 
       <div class="composer-wrap">
         <div class="composer">
-          <textarea id="composerInput" class="composer-input" rows="1" placeholder="Ketik tugas untuk Coordinator…"></textarea>
+          <textarea id="composerInput" class="composer-input" rows="1" placeholder="Tulis tugas untuk Swarm…"></textarea>
+          <select id="quickModelSel" class="cmp-select" title="Pilih Model Gemini" aria-label="Pilih Model">
+            <option value="">auto</option>
+          </select>
+          <select id="quickThinkSel" class="cmp-select" title="Thinking Level" aria-label="Thinking Level">
+            <option value="low">Low</option>
+            <option value="medium" selected>Med</option>
+            <option value="high">High</option>
+          </select>
           <div class="mode-pill-seg" id="quickModeSeg" role="group" aria-label="Mode Eksekusi Swarm">
             <button type="button" class="mode-pill-btn active" data-qmode="web2api" title="Mode Web2API (Headless CLI/HTTP — 0 UI scan)">Web2API</button>
             <button type="button" class="mode-pill-btn" data-qmode="task" title="Mode Win UI (Gemini Desktop Windows UIA)">Win UI</button>
           </div>
-          <label class="composer-toggle" title="Otomatis buka / kirim ke chat Coordinator di Gemini Desktop (mode Tugas)">
+          <label class="composer-toggle" style="display:none;">
             <input type="checkbox" id="chkGemini" checked />
             <span>Gemini</span>
           </label>
-          <label class="composer-toggle" title="Tandai pesan dengan awalan [done]">
+          <label class="composer-toggle" style="display:none;">
             <input type="checkbox" id="chkDone" />
             <span>[done]</span>
           </label>
@@ -2980,6 +2999,12 @@ html[data-theme="dark"] .mode-pill-btn.active {
       $("gwLabel").textContent = online ? `Web2API` : "Web2API";
       const modalPill = $("omniModalGw");
       if (modalPill) modalPill.textContent = online ? `${data.account_tier || "online"} · ${(data.models || []).length} model` : "offline";
+      const qm = $("quickModelSel");
+      if (qm && Array.isArray(data.models) && data.models.length) {
+        const cur = qm.value;
+        qm.innerHTML = data.models.map((m) => `<option value="${m}">${m.replace(/^gemini-/, "")}</option>`).join("");
+        if (cur && data.models.includes(cur)) qm.value = cur;
+      }
       const headDot = $("sdHeadDot");
       if (headDot) headDot.className = `sd-nav-dot ${online ? "on" : ""}`;
       const acDot = $("sdAcDot");
@@ -3327,6 +3352,8 @@ html[data-theme="dark"] .mode-pill-btn.active {
       $("selDefaultMode").value = modeVal;
       $("inpGwUrl").value = st.gateway_url || "http://127.0.0.1:8081";
       $("inpDefaultModel").value = st.default_model || "";
+      if ($("quickModelSel") && st.default_model) $("quickModelSel").value = st.default_model;
+      if ($("quickThinkSel") && st.thinking_level) $("quickThinkSel").value = st.thinking_level;
       $("inpMaxSteps").value = Number(st.max_steps || 12);
       $("inpStepDelay").value = st.step_delay_sec !== undefined ? Number(st.step_delay_sec) : 2;
       $("inpMaxConc").value = Number(st.max_concurrent_workers || 2);
@@ -3356,6 +3383,33 @@ html[data-theme="dark"] .mode-pill-btn.active {
       } catch {}
     });
   });
+  if ($("quickModelSel")) {
+    $("quickModelSel").addEventListener("change", async () => {
+      const model = $("quickModelSel").value;
+      if ($("inpDefaultModel")) $("inpDefaultModel").value = model;
+      try {
+        await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ default_model: model }),
+        });
+        showToast(`Model: ${model}`);
+      } catch {}
+    });
+  }
+  if ($("quickThinkSel")) {
+    $("quickThinkSel").addEventListener("change", async () => {
+      const lvl = $("quickThinkSel").value;
+      try {
+        await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ thinking_level: lvl }),
+        });
+        showToast(`Thinking: ${lvl}`);
+      } catch {}
+    });
+  }
   $("btnCloseSettings").addEventListener("click", () => $("settingsModal").classList.remove("open"));
   $("settingsModal").addEventListener("click", (e) => {
     if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open");

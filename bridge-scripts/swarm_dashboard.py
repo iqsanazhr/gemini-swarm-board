@@ -61,6 +61,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "gateway_url": "http://127.0.0.1:8081",
     "default_worker_mode": "web2api",
     "default_model": "",
+    "thinking_level": "medium",
     "max_steps": 12,
     "step_delay_sec": 2.0,
     "max_concurrent_workers": 2,
