@@ -1,0 +1,3 @@
+@echo off
+setlocal
+powershell -NoProfile -Command "$root = Join-Path $env:LOCALAPPDATA 'Google\Gemini'; $best = Get-ChildItem $root -Directory -Filter 'app-*' | Sort-Object { [version]($_.Name -replace '^app-','') } -Descending | Select-Object -First 1; if (-not $best) { Write-Error 'Gemini Desktop app-* folder not found'; exit 1 }; $exe = Join-Path $best.FullName 'Gemini.exe'; $flags = @('--force-renderer-accessibility','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'); Start-Process -FilePath $exe -ArgumentList $flags; Write-Host ('Launched ' + $exe + ' ' + ($flags -join ' '))"

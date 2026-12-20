@@ -1,0 +1,32 @@
+{
+  "name": "gemini-swarm-board",
+  "version": "1.0.0",
+  "description": "macOS-style frameless desktop app for Gemini Swarm Board",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:exe": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.local.gemini-swarm-board",
+    "productName": "Gemini Swarm Board",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Gemini-Swarm-Board.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  }
+}

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Node / Electron
+node_modules/
+electron-app/node_modules/
+electron-app/dist/
+*.log
+
+# Local env & runtime data
+.env
+.env.*
+swarms/
+*.tmp
+*.lock
+
+# OS
+.DS_Store
+Thumbs.db
