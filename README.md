@@ -90,20 +90,22 @@ Hasil build portable berada di `electron-app\dist\Gemini-Swarm-Board.exe`.
 
 ## 🚀 Usage
 
-1. **Jalankan Gemini Desktop dengan A11y + Anti-Throttling Flags:**
-   ```powershell
-   .\launch-gemini-a11y.cmd
-   ```
-   *(Atau klik 2× launcher all-in-one `agy-bridge-launcher.cmd` untuk menyalakan `supergateway` + `ngrok` + cek Gemini Desktop + menu `[D]` Swarm Board UI.)*
-2. **Buka Dashboard:**
-   - Jalankan `python "$env:USERPROFILE\.gemini\config\skills\bridge-mcp\scripts\swarm_dashboard.py" --open`, **atau**
-   - Klik 2× **`electron-app\dist\Gemini-Swarm-Board.exe`**.
+1. **Buka Aplikasi Desktop All-in-One:**
+   - Klik 2× **`electron-app\dist\Gemini-Swarm-Board.exe`** (berjalan senyap via `pythonw.exe` tanpa kedipan terminal).
+   - Otomatis menyalakan **Swarm Board** (`:8765`), **`gemini-omni` Web2API Gateway** (`:8081`), dan **AGY Omni MCP Bridge / `bridge-mcp-agy`** (`:8085`) sesuai pengaturan auto-start.
+   - *(Opsional browser saja: `python "$env:USERPROFILE\.gemini\config\skills\bridge-mcp\scripts\swarm_dashboard.py" --open`.)*
+2. **Atur Akun, Layanan & Limit di `Pengaturan` (`⚙`):**
+   - **Akun & Kuota:** klik **`+ Login Google`** untuk sinkronisasi akun langsung di jendela Electron (tanpa ekstensi browser), lalu atur **soft limit per jam & per hari** tiap akun.
+   - **Layanan & Bridge:** Start/Stop `gemini-omni` & `AGY Omni MCP Bridge`, salin URL `/mcp`, dan atur toggle **Auto-Start** / **Auto Ghost Mode**.
+   - **Worker & Limit:** pilih default mode, `Gateway URL`, `Default Model`, `Max Steps`, **`Jeda antar Step (detik)`**, dan **`Maks Worker Web2API Paralel`**.
 3. **Mulai `/swarm` dari 1 Layar:**
    - Klik **`+`** di sebelah **`ROOMS`** → beri judul proyek → klik **`Buat Room`**.
-   - Pastikan centang **`Gemini`** aktif → ketik tugasmu → tekan **Enter**.
-   - Dashboard otomatis membuka sesi **`Tugas` Coordinator** di Gemini Desktop, yang kemudian men-spawn worker (`writer`, `verifier`, `researcher`, dll.) secara paralel.
-4. **Sembunyikan Gemini Desktop (Ghost Mode):**
-   Klik tombol **`Sembunyikan`** di toolbar kanan atas Dashboard (atau `python -m cli_anything.gemini_desktop.gemini_desktop_cli ghost on`). Klik **`Buka Jendela Gemini`** kapan saja untuk menampilkan kembali.
+   - Pilih mode 1-klik langsung di composer:
+     - **`Web2API`** — eksekusi headless CLI/HTTP paralel (`0` UI scan, klik kartu worker di `MEMBERS` untuk membuka **Transkrip Chat AI** lengkap).
+     - **`Win UI`** — fallback Google Gemini Desktop Windows UIA (`--force-renderer-accessibility` + Ghost Mode).
+   - Ketik tugasmu → tekan **Enter** (input langsung kosong dengan spinner loading).
+4. **Ghost Mode (khusus mode `Win UI`):**
+   Klik ikon mata (**Sembunyikan Gemini Desktop**) di toolbar kanan atas, atau ikon jendela untuk menampilkannya kembali.
 
 ### Jalankan Unit Test
 ```powershell
@@ -127,7 +129,7 @@ gemini-swarm-board/
 │       ├── gemini_desktop_cli.py
 │       ├── core/desktop.py
 │       ├── utils/{app_locator.py, uia_driver.py, repl_skin.py}
-│       └── tests/{test_core.py, test_swarm_board.py, test_swarm_dashboard.py}
+│       └── tests/{test_core.py, test_swarm_board.py, test_swarm_dashboard.py, test_web2api_worker.py}
 ├── bridge-scripts/
 │   ├── swarm_board.py
 │   ├── swarm_dashboard.py
@@ -139,6 +141,7 @@ gemini-swarm-board/
 │   ├── preview.png
 │   └── characters.png
 ├── electron-app/
+│   ├── icon.ico
 │   ├── package.json
 │   ├── main.js
 │   ├── preload.js
