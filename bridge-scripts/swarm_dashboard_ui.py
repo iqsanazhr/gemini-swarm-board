@@ -1882,12 +1882,16 @@ html[data-theme="dark"] .sd-th-shell {
   100% { transform: translateX(520%); opacity: 0; }
 }
 .sd-th-fill {
-  position: absolute; inset: 0; border-radius: 999px;
-  transform-origin: left center; transform: scaleX(0.62);
-  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms ease-out;
-  background-size: 220% 100%;
+  position: absolute; top: 0; bottom: 0; left: 0; width: 54%; border-radius: 999px;
+  transition: width 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms ease-out;
+  background-size: 240% 100%;
   overflow: hidden;
-  animation: sdPlasmaFlow 3.6s ease-in-out infinite alternate;
+  animation: sdPlasmaFlow 2.6s ease-in-out infinite alternate;
+}
+@keyframes sdSparkleDrift {
+  0% { transform: translateX(-10px); opacity: 0.72; }
+  50% { opacity: 1; }
+  100% { transform: translateX(10px); opacity: 0.72; }
 }
 .sd-th-fill[data-tier="low"] {
   background: linear-gradient(90deg, #1E3A8A 0%, #2563EB 36%, #60A5FA 68%, #1D4ED8 100%);
@@ -1902,7 +1906,7 @@ html[data-theme="dark"] .sd-th-shell {
   box-shadow: inset 0 1px 2px rgba(255,255,255,0.55), 0 0 18px rgba(168,85,247,0.72);
 }
 .sd-th-fill[data-tier="auto"] {
-  transform: scaleX(1) !important;
+  width: 100% !important;
   background:
     linear-gradient(122deg, rgba(255,255,255,0.92) 0%, rgba(203,213,225,0.45) 14%, rgba(30,41,59,0.55) 26%, rgba(248,250,252,0.95) 39%, rgba(100,116,139,0.52) 52%, rgba(241,245,249,0.94) 68%, rgba(51,65,85,0.50) 80%, rgba(255,255,255,0.90) 93%, rgba(71,85,105,0.68) 100%),
     linear-gradient(180deg, #F8FAFC 0%, #CBD5E1 42%, #475569 52%, #94A3B8 82%, #E2E8F0 100%);
@@ -1910,13 +1914,15 @@ html[data-theme="dark"] .sd-th-shell {
   animation: none;
 }
 .sd-th-dust {
-  position: absolute; inset: 0; pointer-events: none;
+  position: absolute; inset: 0 -14px; pointer-events: none;
   background-image:
-    radial-gradient(1.5px 1.5px at 12% 38%, rgba(255,255,255,0.95), transparent),
-    radial-gradient(1.8px 1.8px at 28% 66%, rgba(224,242,254,0.90), transparent),
-    radial-gradient(1.4px 1.4px at 44% 32%, rgba(233,213,255,0.92), transparent),
-    radial-gradient(1.9px 1.9px at 64% 48%, rgba(255,255,255,0.98), transparent),
-    radial-gradient(1.4px 1.4px at 82% 34%, rgba(245,208,254,0.92), transparent);
+    radial-gradient(1.6px 1.6px at 10% 36%, rgba(255,255,255,0.96), transparent),
+    radial-gradient(1.8px 1.8px at 26% 68%, rgba(224,242,254,0.92), transparent),
+    radial-gradient(1.4px 1.4px at 44% 30%, rgba(233,213,255,0.94), transparent),
+    radial-gradient(2.0px 2.0px at 62% 52%, rgba(255,255,255,0.98), transparent),
+    radial-gradient(1.5px 1.5px at 78% 34%, rgba(245,208,254,0.92), transparent),
+    radial-gradient(1.7px 1.7px at 91% 66%, rgba(255,255,255,0.94), transparent);
+  animation: sdSparkleDrift 3.2s ease-in-out infinite alternate;
 }
 .sd-th-fill[data-tier="auto"] .sd-th-dust { opacity: 0; }
 .sd-th-sheen {
@@ -3672,14 +3678,15 @@ html[data-theme="dark"] .mode-pill-btn.active {
       lbl.dataset.tier = tier;
       if (isAuto) {
         lbl.textContent = "Auto · Locked";
-        fill.style.transform = "scaleX(1)";
+        fill.style.width = "100%";
         document.querySelectorAll("#sdThStops span").forEach((s) => s.classList.remove("active"));
         document.querySelectorAll(".sd-mp-think-btn").forEach((x) => { x.disabled = true; x.classList.remove("active"); });
       } else {
-        const pct = tier === "low" ? 0.30 : tier === "high" ? 0.96 : 0.62;
+        const w = tier === "low" ? "16%" : tier === "high" ? "100%" : "50%";
+        const orbLeft = tier === "low" ? "calc(16% - 2px)" : tier === "high" ? "calc(100% - 11px)" : "50%";
         lbl.textContent = tier === "low" ? "Low" : tier === "high" ? "High" : "Med";
-        fill.style.transform = `scaleX(${pct})`;
-        orb.style.left = `${Math.max(8, Math.min(93, Math.round(pct * 100)))}%`;
+        fill.style.width = w;
+        orb.style.left = orbLeft;
         document.querySelectorAll("#sdThStops span").forEach((s) => s.classList.toggle("active", s.dataset.think === tier));
         document.querySelectorAll(".sd-mp-think-btn").forEach((x) => {
           x.disabled = false;
