@@ -644,11 +644,20 @@ def make_handler(swarm_root: Path | None = None):
                     body = self._read_json_body()
                     send_to_desktop = bool(body.get("send_to_desktop", False))
                     if send_to_desktop:
+                        cfg = _read_settings()
+                        eff_mode = str(body.get("mode") or cfg.get("default_worker_mode") or "web2api")
+                        eff_model = str(body.get("model") or cfg.get("default_model") or "")
+                        eff_think = str(body.get("thinking_level") or cfg.get("thinking_level") or "")
+                        eff_steps = int(body.get("max_steps") or cfg.get("max_steps") or 12)
                         res = swarm_board.dispatch_coordinator_prompt(
                             swarm_id=sid,
                             message=str(body.get("text") or ""),
                             channel=str(body.get("channel") or "main"),
-                            mode=str(body.get("mode") or "task"),
+                            mode=eff_mode,
+                            model=eff_model,
+                            thinking_level=eff_think,
+                            account_id=str(body.get("account_id") or ""),
+                            max_steps=eff_steps,
                             dry_run=bool(body.get("dry_run", False)),
                             root=effective_root,
                         )

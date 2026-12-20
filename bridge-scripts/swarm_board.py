@@ -1182,17 +1182,20 @@ def dispatch_coordinator_prompt(
     message: str,
     channel: str = "main",
     mode: str = "task",
+    model: str = "",
+    thinking_level: str = "",
+    account_id: str = "",
+    max_steps: int = 12,
     dry_run: bool = False,
     capture_title_timeout: float = 18.0,
     root: Path | None = None,
 ) -> dict[str, Any]:
-    """Send a user task from the Dashboard straight to the room's Coordinator in Gemini Desktop.
+    """Send a user task from the Dashboard straight to the room's Coordinator.
 
-    - First time (no coordinator chat_title recorded yet): wraps the prompt with
-      [SWARM COORDINATOR BRIEF], opens a fresh 'Tugas' chat in Gemini Desktop, and
-      auto-captures coordinator's new sidebar chat_title into members.json.
-    - Subsequent messages (coordinator chat_title exists): forwards directly into
-      the existing Coordinator chat in the left sidebar panel via followup_worker.
+    - If mode is 'web2api' or 'omni_agent': runs the headless Web2API worker
+      (continuing sessions/<coordinator>.json if present, or starting a new turn).
+    - Otherwise ('task'/'chat' Win UI): uses Gemini Desktop Windows UIA in
+      forced 'Tugas' (task) mode.
     """
     sdir = get_swarm_dir(swarm_id, root=root)
     if not (sdir / "swarm.json").exists():
@@ -1201,10 +1204,108 @@ def dispatch_coordinator_prompt(
     if not clean_msg:
         raise ValueError("Message text must not be empty")
 
+    norm_mode = (mode or "task").strip().lower()
     st = get_status(swarm_id, root=root)
     coord_name = st["swarm"].get("coordinator") or "coordinator"
     coord_mem = st["members"].get(coord_name, {})
     existing_title = (coord_mem.get("chat_title") or "").strip()
+
+    # Headless Web2API / omni_agent path
+    if norm_mode in ("web2api", "omni_agent"):
+        w2a_session = sdir / "sessions" / f"{coord_name}.json"
+        has_session = w2a_session.is_file()
+        if has_session:
+            # Update mode/model on member before followup_worker runs
+            with _swarm_lock(sdir):
+                members = _read_json(sdir / "members.json", {})
+                cm = members.get(coord_name, {"name": coord_name, "role": "coordinator", "last_seen_seq": 0})
+                cm["mode"] = norm_mode
+                cm["engine"] = norm_mode
+                if model:
+                    cm["model"] = model
+                if account_id:
+                    cm["account_id"] = account_id
+                members[coord_name] = cm
+                _atomic_write_json(sdir / "members.json", members)
+            return followup_worker(
+                swarm_id=swarm_id,
+                name=coord_name,
+                message=clean_msg,
+                dry_run=dry_run,
+                auto_respawn=False,
+                root=root,
+            )
+
+        posted = post_message(
+            swarm_id,
+            sender=coord_name,
+            text=f"[task] {clean_msg}",
+            channel=channel or "main",
+            notify=False,
+            root=root,
+        )
+        seq = posted["entry"]["seq"]
+        if dry_run:
+            w2a_res: dict[str, Any] = {
+                "ok": True,
+                "dry_run": True,
+                "engine": norm_mode,
+                "model": model or None,
+                "thinking_level": thinking_level or None,
+            }
+            spawned_ok = True
+        else:
+            try:
+                w2a = _import_web2api_worker()
+                w2a_res = w2a.spawn_background_worker(
+                    swarm_id=swarm_id,
+                    name=coord_name,
+                    role="coordinator",
+                    prompt=clean_msg,
+                    action="run",
+                    engine=norm_mode,
+                    model=model,
+                    account_id=account_id,
+                    max_steps=max_steps,
+                    root=root,
+                )
+                spawned_ok = bool(w2a_res.get("ok"))
+            except Exception as exc:
+                w2a_res = {"ok": False, "error": str(exc)}
+                spawned_ok = False
+
+        with _swarm_lock(sdir):
+            members = _read_json(sdir / "members.json", {})
+            cm = members.get(coord_name, {"name": coord_name, "role": "coordinator", "last_seen_seq": seq})
+            cm["status"] = "working" if spawned_ok else "pending_manual_spawn"
+            cm["mode"] = norm_mode
+            cm["engine"] = norm_mode
+            if model:
+                cm["model"] = model
+            if account_id:
+                cm["account_id"] = account_id
+            if w2a_res.get("pid"):
+                cm["worker_pid"] = w2a_res["pid"]
+            if w2a_res.get("log_file"):
+                cm["log_file"] = w2a_res["log_file"]
+            cm["updated_at"] = _now_iso()
+            members[coord_name] = cm
+            _atomic_write_json(sdir / "members.json", members)
+
+        return {
+            "ok": True,
+            "swarm_id": swarm_id,
+            "seq": seq,
+            "launched_coordinator": spawned_ok,
+            "spawned_headless": spawned_ok,
+            "reused_chat": False,
+            "mode": norm_mode,
+            "engine": norm_mode,
+            "model": model or None,
+            "worker_pid": w2a_res.get("pid"),
+            "log_file": w2a_res.get("log_file"),
+            "web2api_result": w2a_res,
+        }
 
     # Subsequent message -> ALWAYS stay in the existing Coordinator chat (never silently spawn a new one)
     if existing_title:

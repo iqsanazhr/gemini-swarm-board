@@ -2665,12 +2665,15 @@ html[data-theme="dark"] .mode-pill-btn.active {
     const coordName = snap.swarm?.coordinator || "coordinator";
     const coordMem = (snap.members || {})[coordName] || {};
     const toGemini = $("chkGemini") && $("chkGemini").checked;
+    const activeMode = ($("selDefaultMode") && $("selDefaultMode").value) || "web2api";
     if (!toGemini) {
       $("composerInput").placeholder = "Tulis catatan ke board.jsonl saja…";
+    } else if (activeMode === "web2api" || activeMode === "omni_agent") {
+      $("composerInput").placeholder = "Tulis pesan atau tugas untuk Swarm…";
     } else if (coordMem.chat_title) {
       $("composerInput").placeholder = `Kirim instruksi / revisi ke Coordinator (${coordMem.chat_title})…`;
     } else {
-      $("composerInput").placeholder = "Jelaskan tugas untuk Coordinator (otomatis buka Gemini Desktop Tugas)…";
+      $("composerInput").placeholder = "Jelaskan tugas untuk Coordinator (Win UI Tugas)…";
     }
 
     const msgs = allMsgs.filter((m) => {
@@ -3066,6 +3069,9 @@ html[data-theme="dark"] .mode-pill-btn.active {
     }
     const sendToDesktop = Boolean($("chkGemini") && $("chkGemini").checked);
     const activeMode = ($("selDefaultMode") && $("selDefaultMode").value) || "web2api";
+    const activeModel = ($("quickModelSel") && $("quickModelSel").value) || ($("inpDefaultModel") && $("inpDefaultModel").value) || "";
+    const activeThink = ($("quickThinkSel") && $("quickThinkSel").value) || "low";
+    const isHeadless = activeMode === "web2api" || activeMode === "omni_agent";
     const origHtml = btn.innerHTML;
 
     // Optimistic UI: clear input immediately & switch send button to spinner
@@ -3076,7 +3082,9 @@ html[data-theme="dark"] .mode-pill-btn.active {
     btn.classList.add("is-loading");
     btn.setAttribute("aria-busy", "true");
     btn.innerHTML = `<span class="send-spin" aria-hidden="true"></span>`;
-    if (sendToDesktop) showToast("Membuka / mengirim ke Coordinator di Gemini Desktop…");
+    if (sendToDesktop) {
+      showToast(isHeadless ? "Mengirim ke Coordinator (Web2API)…" : "Membuka / mengirim ke Coordinator di Gemini Desktop…");
+    }
     try {
       const res = await fetch(`/api/swarms/${encodeURIComponent(state.activeId)}/post`, {
         method: "POST",
@@ -3087,14 +3095,18 @@ html[data-theme="dark"] .mode-pill-btn.active {
           channel: state.channel === "*" ? "main" : state.channel,
           send_to_desktop: sendToDesktop,
           mode: activeMode,
+          model: activeModel,
+          thinking_level: activeThink,
         }),
       });
       const data = await res.json();
       if (!res.ok || data.ok === false) throw new Error(data.error || "Gagal mengirim pesan");
       if (sendToDesktop) {
-        if (data.reused_chat) showToast(`Terkirim ke Coordinator (${data.chat_title})`);
+        if (data.reused_session) showToast("Lanjutan dikirim ke Coordinator (Web2API)…");
+        else if (data.spawned_headless) showToast(`Coordinator Web2API bekerja${data.model ? " (" + data.model + ")" : ""}…`);
+        else if (data.reused_chat) showToast(`Terkirim ke Coordinator (${data.chat_title})`);
         else if (data.launched_coordinator) showToast(data.chat_title ? `Coordinator dibuka: ${data.chat_title}` : "Coordinator dibuka di Gemini Desktop!");
-        else showToast("Tercatat di board (buka Gemini Desktop secara manual)");
+        else showToast(isHeadless ? "Gagal menjalankan Web2API worker" : "Tercatat di board (buka Gemini Desktop secara manual)");
       }
     } catch (e) {
       // Restore draft only if sending failed so user never loses text
