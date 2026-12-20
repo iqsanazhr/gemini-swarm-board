@@ -1798,14 +1798,23 @@ html[data-theme="dark"] .sd-mp-btn {
 .sd-mp-dot[data-fam="auto"] { background: linear-gradient(135deg, #34D399 0%, #059669 100%); box-shadow: 0 0 0 1.5px rgba(5, 150, 105, 0.16); }
 .sd-mp-chev { width: 11px; height: 11px; opacity: 0.72; flex-shrink: 0; }
 .sd-mp-menu {
-  position: absolute; bottom: calc(100% + 7px); right: 0; min-width: 224px;
-  padding: 5px; border-radius: 12px; z-index: 60;
-  background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(22px) saturate(160%);
+  position: absolute; bottom: calc(100% + 8px); right: -36px; width: 248px;
+  padding: 6px; border-radius: 13px; z-index: 99;
+  background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(22px) saturate(160%);
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 14px 32px -8px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255,255,255,0.9);
-  transform-origin: bottom right;
+  transform-origin: bottom center;
   opacity: 0; transform: scale(0.95) translateY(4px); pointer-events: none;
   transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+.sd-th-stops {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 2px 6px 1px; font-size: 9.5px; font-weight: 500;
+  color: #6E6E73; user-select: none;
+}
+html[data-theme="dark"] .sd-th-stops { color: #98989D; }
+.sd-th-stops span { cursor: pointer; transition: color 120ms ease-out; }
+.sd-th-stops span.active { color: #1D1D1F; font-weight: 700; }
+html[data-theme="dark"] .sd-th-stops span.active { color: #F5F5F7; }
 html[data-theme="dark"] .sd-mp-menu {
   background: rgba(30, 32, 38, 0.95);
   box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 18px 36px -8px rgba(0, 0, 0, 0.62);
@@ -2159,7 +2168,12 @@ html[data-theme="dark"] .mode-pill-btn.active {
                     </svg>
                   </span>
                 </div>
-                <div class="sd-mp-think" id="sdMpThink">
+                <div class="sd-th-stops" id="sdThStops">
+                  <span data-think="low">Low</span>
+                  <span data-think="medium" class="active">Med</span>
+                  <span data-think="high">High</span>
+                </div>
+                <div class="sd-mp-think" id="sdMpThink" style="display:none;">
                   <button type="button" class="sd-mp-think-btn" data-think="low">Low</button>
                   <button type="button" class="sd-mp-think-btn active" data-think="medium">Med</button>
                   <button type="button" class="sd-mp-think-btn" data-think="high">High</button>
@@ -3659,12 +3673,14 @@ html[data-theme="dark"] .mode-pill-btn.active {
       if (isAuto) {
         lbl.textContent = "Auto · Locked";
         fill.style.transform = "scaleX(1)";
+        document.querySelectorAll("#sdThStops span").forEach((s) => s.classList.remove("active"));
         document.querySelectorAll(".sd-mp-think-btn").forEach((x) => { x.disabled = true; x.classList.remove("active"); });
       } else {
         const pct = tier === "low" ? 0.30 : tier === "high" ? 0.96 : 0.62;
         lbl.textContent = tier === "low" ? "Low" : tier === "high" ? "High" : "Med";
         fill.style.transform = `scaleX(${pct})`;
         orb.style.left = `${Math.max(8, Math.min(93, Math.round(pct * 100)))}%`;
+        document.querySelectorAll("#sdThStops span").forEach((s) => s.classList.toggle("active", s.dataset.think === tier));
         document.querySelectorAll(".sd-mp-think-btn").forEach((x) => {
           x.disabled = false;
           x.classList.toggle("active", x.dataset.think === tier);
@@ -3733,6 +3749,13 @@ html[data-theme="dark"] .mode-pill-btn.active {
         if (btn) btn.click();
       });
     }
+    document.querySelectorAll("#sdThStops span").forEach((sp) => {
+      sp.addEventListener("click", () => {
+        if (thShell && thShell.classList.contains("is-auto")) return;
+        const btn = document.querySelector(`.sd-mp-think-btn[data-think="${sp.dataset.think}"]`);
+        if (btn) btn.click();
+      });
+    });
     document.querySelectorAll(".sd-mp-think-btn").forEach((tb) => {
       tb.addEventListener("click", async () => {
         if (tb.disabled) return;
