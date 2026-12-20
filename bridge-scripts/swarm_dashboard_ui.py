@@ -421,6 +421,18 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   .status-dot.live { background: var(--green-dot); }
   .status-dot.amber { background: var(--amber-dot); }
   .status-dot.red { background: var(--red-dot); }
+  .sse-badge.is-alert {
+    cursor: pointer;
+    color: #FF453A;
+    background: rgba(255, 69, 58, 0.14);
+    border-color: rgba(255, 69, 58, 0.28);
+    transition: transform 110ms cubic-bezier(0.23, 1, 0.32, 1), opacity 140ms ease;
+  }
+  .sse-badge.is-alert:active { transform: scale(0.97); }
+  .sse-badge.is-alert .status-dot.red {
+    box-shadow: 0 0 0 3px rgba(255, 69, 58, 0.22);
+  }
+  .sd-nav-dot.err { background: #FF453A !important; }
 
   .room-name {
     font-size: 12.5px;
@@ -3339,8 +3351,8 @@ html[data-theme="dark"] .mac-alert {
     const es = new EventSource(`/api/events?swarm_id=${encodeURIComponent(swarmId)}`);
     state.es = es;
     es.onopen = () => {
-      $("sseDot").className = "status-dot live";
-      $("sseText").textContent = `Live SSE · ${location.port || "8765"}`;
+      state.sseLive = true;
+      updateSseBadge();
     };
     es.onmessage = (ev) => {
       try {
@@ -3356,9 +3368,44 @@ html[data-theme="dark"] .mac-alert {
       } catch {}
     };
     es.onerror = () => {
-      $("sseDot").className = "status-dot amber";
-      $("sseText").textContent = "Reconnecting…";
+      state.sseLive = false;
+      updateSseBadge();
     };
+  }
+
+  function updateSseBadge() {
+    const badge = $("sseBadge");
+    const dot = $("sseDot");
+    const txt = $("sseText");
+    if (!badge || !dot || !txt) return;
+    const errInfo = state.accErrInfo || { count: 0, labels: [] };
+    if (errInfo.count > 0) {
+      badge.classList.add("is-alert");
+      badge.title = `Akun error: ${errInfo.labels.join(", ")}. Klik untuk buka Akun & Kuota.`;
+      dot.className = "status-dot red";
+      txt.textContent = errInfo.count === 1
+        ? "1 akun error · Cek"
+        : `${errInfo.count} akun error · Cek`;
+      return;
+    }
+    badge.classList.remove("is-alert");
+    badge.title = "";
+    if (state.sseLive === false) {
+      dot.className = "status-dot amber";
+      txt.textContent = "Reconnecting…";
+    } else {
+      dot.className = "status-dot live";
+      txt.textContent = `Live SSE · ${location.port || "8765"}`;
+    }
+  }
+
+  if ($("sseBadge")) {
+    $("sseBadge").addEventListener("click", () => {
+      if (state.accErrInfo && state.accErrInfo.count > 0) {
+        if (typeof selectSettingsTab === "function") selectSettingsTab("accounts");
+        if ($("settingsModal")) $("settingsModal").classList.add("open");
+      }
+    });
   }
 
   async function createNewRoom() {
@@ -3626,11 +3673,23 @@ html[data-theme="dark"] .mac-alert {
   }
 
   function renderOmniAccounts(accounts, errorMsg = "") {
+    const errAccounts = (accounts || []).filter(
+      (a) => a && a.enabled !== false && /error|expired|invalid|fail/i.test(String(a.status || ""))
+    );
+    state.accErrInfo = {
+      count: errAccounts.length,
+      labels: errAccounts.map((a) => a.label || a.id || "account"),
+    };
+    updateSseBadge();
     const body = $("omniAccountsBody");
     const btnLabel = $("accBtnLabel");
     if (btnLabel) btnLabel.textContent = accounts.length ? `Akun (${accounts.length})` : "Akun";
     const navDot = $("sdNavAccDot");
-    if (navDot) navDot.className = `sd-nav-dot ${accounts.length ? "on" : ""}`;
+    if (navDot) {
+      navDot.className = errAccounts.length
+        ? "sd-nav-dot err"
+        : `sd-nav-dot ${accounts.length ? "on" : ""}`;
+    }
     if (!body) return;
     body.innerHTML = "";
     if (errorMsg) {
@@ -4271,6 +4330,10 @@ html[data-theme="dark"] .mac-alert {
   const savedTheme = localStorage.getItem("swarm-theme") || "light";
   applyTheme(savedTheme);
   loadSwarms(true);
+  if (typeof loadOmniAccounts === "function") {
+    setTimeout(() => loadOmniAccounts(), 600);
+    setInterval(() => loadOmniAccounts(), 25000);
+  }
 })();
 </script>
 </body>
