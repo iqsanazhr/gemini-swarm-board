@@ -15,6 +15,18 @@
 
 ---
 
+## 📸 Preview
+
+<p align="center">
+  <img src="./docs/preview.png" alt="Gemini Swarm Board macOS-style Dashboard" width="900" />
+</p>
+
+<p align="center">
+  <img src="./docs/characters.png" alt="Swarm Agent 3D Avatars" width="700" />
+</p>
+
+---
+
 ## ⚠️ Prasyarat Wajib: Install `bridge-mcp-agy` (AGY Omni MCP) Dulu!
 
 Harness ini **membutuhkan** [`iqsanazhr/bridge-mcp-agy`](https://github.com/iqsanazhr/bridge-mcp-agy) agar setiap sesi worker di **Gemini Desktop** dapat memanggil tool `agy_swarm_*`, membaca/mengedit file lokal, dan berkomunikasi melalui papan pesan bersama.
