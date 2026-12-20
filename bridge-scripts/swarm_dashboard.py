@@ -280,11 +280,13 @@ def make_handler(swarm_root: Path | None = None):
                 mode = "content"
                 content = ""
                 try:
+                    _NO_WINDOW = 0x08000000 if os.name == "nt" else 0
                     diff_proc = subprocess.run(
                         ["git", "-C", str(target.parent), "diff", "--", str(target)],
                         capture_output=True,
                         text=True,
                         timeout=6,
+                        creationflags=_NO_WINDOW,
                     )
                     if diff_proc.returncode == 0 and (diff_proc.stdout or "").strip():
                         mode = "diff"
@@ -437,11 +439,13 @@ def make_handler(swarm_root: Path | None = None):
                 mode = "content"
                 content = ""
                 try:
+                    _NO_WINDOW = 0x08000000 if os.name == "nt" else 0
                     diff_proc = subprocess.run(
                         ["git", "-C", str(target.parent), "diff", "--", str(target)],
                         capture_output=True,
                         text=True,
                         timeout=6,
+                        creationflags=_NO_WINDOW,
                     )
                     if diff_proc.returncode == 0 and (diff_proc.stdout or "").strip():
                         mode = "diff"
@@ -512,7 +516,7 @@ def make_handler(swarm_root: Path | None = None):
                     self._send_json(HTTPStatus.OK, {"ok": False, "error": "bridge_manager.py missing"})
                     return
                 if act == "start":
-                    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    flags = (0x08000000 | 0x00000200) if os.name == "nt" else 0
                     subprocess.Popen(
                         [sys.executable, str(BRIDGE_MANAGER_FILE), "start", "agy"],
                         stdout=subprocess.DEVNULL,
@@ -528,6 +532,7 @@ def make_handler(swarm_root: Path | None = None):
                         capture_output=True,
                         text=True,
                         timeout=10,
+                        creationflags=(0x08000000 if os.name == "nt" else 0),
                     )
                     self._send_json(HTTPStatus.OK, {"ok": proc.returncode == 0, "action": "stopped"})
                 return
@@ -544,7 +549,7 @@ def make_handler(swarm_root: Path | None = None):
                     if not omni_exe.is_file():
                         self._send_json(HTTPStatus.OK, {"ok": False, "error": "gemini-omni.exe tidak ditemukan"})
                         return
-                    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    flags = (0x08000000 | 0x00000200) if os.name == "nt" else 0
                     subprocess.Popen(
                         [str(omni_exe), "serve", "--data-dir", str(omni_dir)],
                         stdout=subprocess.DEVNULL,
@@ -560,6 +565,7 @@ def make_handler(swarm_root: Path | None = None):
                         capture_output=True,
                         text=True,
                         check=False,
+                        creationflags=(0x08000000 if os.name == "nt" else 0),
                     )
                     self._send_json(HTTPStatus.OK, {"ok": True, "action": "stopped"})
                 return

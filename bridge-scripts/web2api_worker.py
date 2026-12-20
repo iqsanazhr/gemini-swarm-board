@@ -51,7 +51,18 @@ def get_gateway_url(override: str = "") -> str:
 
 
 def get_api_key(override: str = "") -> str:
-    return (override or os.environ.get("GEMINI_OMNI_API_KEY") or "").strip()
+    explicit = (override or os.environ.get("GEMINI_OMNI_API_KEY") or "").strip()
+    if explicit:
+        return explicit
+    # Auto-read local gemini-omni secret-token.txt for seamless loopback auth (never printed/logged)
+    local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    tok_path = Path(local_app) / "GeminiOmni" / "secret-token.txt"
+    if tok_path.is_file():
+        try:
+            return tok_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            pass
+    return ""
 
 
 def get_default_model(override: str = "") -> str:
@@ -505,6 +516,7 @@ def execute_tool(
                 encoding="utf-8",
                 errors="replace",
                 timeout=timeout,
+                creationflags=(0x08000000 if os.name == "nt" else 0),
             )
             return {
                 "ok": proc.returncode == 0,
@@ -795,12 +807,7 @@ def spawn_background_worker(
     if root is not None:
         cmd.extend(["--swarm-root", str(root)])
 
-    creationflags = 0
-    if os.name == "nt":
-        creationflags = (
-            getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
-            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
-        )
+    creationflags = (0x08000000 | 0x00000200) if os.name == "nt" else 0
     with lp.open("a", encoding="utf-8") as lf:
         lf.write(f"\n--- [{swarm_board._now_iso()}] {action} ({engine}) ---\n")
         proc = subprocess.Popen(
@@ -823,6 +830,7 @@ def stop_background_worker(pid: int) -> dict[str, Any]:
             capture_output=True,
             text=True,
             check=False,
+            creationflags=0x08000000,
         )
         return {
             "ok": proc.returncode == 0,
