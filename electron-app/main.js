@@ -238,21 +238,27 @@ async function extractAndSyncCookies(loginWin, label, accountId) {
     return { ok: false, error: "admin-token.txt tidak ditemukan di %LOCALAPPDATA%\\GeminiOmni" };
   }
   const ses = loginWin.webContents.session;
-  const googleCookies = await ses.cookies.get({ domain: "google.com" });
-  const cookieList = googleCookies.filter((c) => c.name && c.value);
+  // Combine URL-scoped Gemini cookies + .google.com cookies so __Secure-1PSIDTS / SAPISID are never missed
+  const [urlCookies, domCookies] = await Promise.all([
+    ses.cookies.get({ url: "https://gemini.google.com/app" }),
+    ses.cookies.get({ domain: "google.com" }),
+  ]);
   const cookieMap = new Map();
-  for (const c of cookieList) {
-    cookieMap.set(c.name, c.value);
+  for (const c of [...domCookies, ...urlCookies]) {
+    if (c.name && c.value) cookieMap.set(c.name, c.value);
   }
-  const cookieStr = Array.from(cookieMap.entries())
-    .map(([k, v]) => `${k}=${v}`)
-    .join("; ");
-  const sapisid = cookieMap.get("SAPISID") || cookieMap.get("__Secure-3PAPISID") || null;
-  const hasSession =
-    cookieMap.has("__Secure-1PSID") || cookieMap.has("__Secure-3PSID") || cookieMap.has("SID");
+  const cookieList = Array.from(cookieMap.entries());
+  const cookieStr = cookieList.map(([k, v]) => `${k}=${v}`).join("; ");
+  const sapisid =
+    cookieMap.get("SAPISID") ||
+    cookieMap.get("__Secure-3PAPISID") ||
+    cookieMap.get("__Secure-1PAPISID") ||
+    null;
+  const hasPsid = cookieMap.has("__Secure-1PSID") || cookieMap.has("__Secure-3PSID");
+  const hasPsidTs = cookieMap.has("__Secure-1PSIDTS") || cookieMap.has("__Secure-3PSIDTS");
 
-  if (!hasSession) {
-    return { ok: false, error: "Belum login ke Google (cookie sesi belum ditemukan)." };
+  if (!hasPsid || !sapisid) {
+    return { ok: false, error: "Belum login lengkap ke Google (menunggu __Secure-1PSID & SAPISID)." };
   }
 
   let xsrfToken = null;
@@ -294,7 +300,13 @@ async function extractAndSyncCookies(loginWin, label, accountId) {
     8000
   );
   if (resp.status >= 200 && resp.status < 300) {
-    return { ok: true, result: resp.data, cookieCount: cookieList.length, hasXsrf: Boolean(xsrfToken) };
+    return {
+      ok: true,
+      result: resp.data,
+      cookieCount: cookieList.length,
+      hasXsrf: Boolean(xsrfToken),
+      hasPsidTs,
+    };
   }
   return { ok: false, status: resp.status, error: resp.data?.error || JSON.stringify(resp.data) };
 }
@@ -373,8 +385,13 @@ ipcMain.handle("win:toggle-maximize", () => {
   else mainWindow.maximize();
 });
 
-ipcMain.handle("omni:login-google", async (_evt, opts) => {
-  return openGoogleLoginWindow(opts || {});
+ipcMain.handle("omni:login-google", async () => {
+  await shell.openExternal("https://gemini.google.com/app");
+  return {
+    ok: true,
+    opened_external: true,
+    extension_dir: path.join(OMNI_DATA_DIR, "extension"),
+  };
 });
 ipcMain.handle("omni:gateway-status", async () => {
   try {

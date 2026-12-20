@@ -2053,13 +2053,16 @@ html[data-theme="dark"] .mode-pill-btn.active {
         <div class="sd-pane active" data-sd-pane="accounts">
           <div class="sd-card">
             <div class="sd-row-split">
-              <div style="font-size:12px;font-weight:600;">Tambah Akun Google (Web2API)</div>
+              <div style="font-size:12px;font-weight:600;">Tambah Akun Google (Browser Biasa)</div>
               <button class="pill-btn" id="btnOmniAdmin" type="button">Admin :8768 ↗</button>
             </div>
             <div class="sd-row-split">
               <input type="text" id="omniNewLabel" placeholder="Label akun (opsional, mis. Akun Utama)" style="flex:1;min-width:180px;padding:7px 10px;font-size:12.5px;" />
-              <button class="sd-btn-blue" id="btnOmniLogin" type="button">+ Login Google</button>
+              <button class="sd-btn-blue" id="btnOmniLogin" type="button">Buka Gemini (Browser)</button>
               <button class="pill-btn" id="btnOmniRefresh" type="button" style="display:none;">Refresh</button>
+            </div>
+            <div style="font-size:11px;color:#6E6E73;line-height:1.45;">
+              Login di Edge/Chrome normal Anda, lalu klik <b>Sync</b> di ekstensi <code>%LOCALAPPDATA%\GeminiOmni\extension</code> agar tidak ditolak Google.
             </div>
           </div>
           <div id="omniAccountsBody" style="display:flex;flex-direction:column;gap:10px;">
@@ -3249,21 +3252,13 @@ html[data-theme="dark"] .mode-pill-btn.active {
     else window.open("http://127.0.0.1:8768/", "_blank");
   });
   $("btnOmniLogin").addEventListener("click", async () => {
-    if (!window.omniBridge || !window.omniBridge.isAvailable) {
-      showToast("Buka aplikasi Electron Gemini-Swarm-Board.exe untuk Login Google otomatis tanpa ekstensi");
-      return;
-    }
-    const label = ($("omniNewLabel").value || "").trim();
-    showToast("Membuka jendela Login Google — selesai login akan otomatis tersinkron...");
-    const res = await window.omniBridge.loginGoogle({ label });
-    if (res && res.ok) {
-      $("omniNewLabel").value = "";
-      showToast(`Akun tersinkron ke Web2API (${res.cookieCount || 0} cookies)!`);
-      refreshGatewayStatus(false);
-      loadOmniAccounts();
+    if (window.omniBridge && window.omniBridge.isAvailable) {
+      await window.omniBridge.loginGoogle({ label: ($("omniNewLabel").value || "").trim() });
     } else {
-      showToast(res?.error || "Login dibatalkan atau gagal sinkron");
+      window.open("https://gemini.google.com/app", "_blank");
     }
+    showToast("Gemini dibuka di browser default — silakan login & klik Sync di ekstensi Gemini Omni!");
+    setTimeout(loadOmniAccounts, 4000);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
